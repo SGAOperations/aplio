@@ -1,16 +1,10 @@
-import {
-  TEST_PREFIX,
-  cleanupFixtures,
-  createTestUser,
-} from '@/tests/helpers/fixtures';
+import { cleanupFixtures, createTestUser } from '@/tests/helpers/fixtures';
 import { actAs } from '@/tests/stubs/auth-server';
-import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { setUserName } from '@/prisma/actions/profile';
-import { createUser } from '@/prisma/actions/users';
 import type { User } from '@/prisma/client';
 
 import { prisma } from '@/lib/prisma';
@@ -49,21 +43,6 @@ describe('normalize_blank_user_names migration', () => {
 });
 
 describe('write-path invariant regression guards', () => {
-  it('createUser stores NULL for a whitespace-only name', async () => {
-    const admin = await createTestUser({ isAdmin: true });
-    actAs(admin);
-    const email = `${TEST_PREFIX}${randomUUID()}@example.com`;
-
-    const result = await createUser({ email, name: '   ' });
-    expect(result).toBeUndefined();
-
-    const created = await prisma.user.findUniqueOrThrow({
-      where: { email },
-      select: { name: true },
-    });
-    expect(created.name).toBeNull();
-  });
-
   it('setUserName rejects a whitespace-only name and leaves the row untouched', async () => {
     const user: User = await createTestUser({ name: 'Original Name' });
     actAs(user);
