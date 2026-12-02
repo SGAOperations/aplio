@@ -3,19 +3,14 @@ import type { Metadata } from 'next';
 import { getUsersForAdmin } from '@/prisma/data/users';
 
 import { requireAdminOr404 } from '@/lib/auth/guards';
-import { isSgauthCutoverPassed } from '@/lib/auth/sgauth-cutover';
-import { ACTION_ICONS } from '@/lib/icons';
 
-import { CreateUserDialog } from '@/components/features/create-user-dialog';
 import { UsersTable } from '@/components/features/users-table';
 import { PageHeader } from '@/components/layouts/page-header';
-import { Button } from '@/components/ui/button';
 
 export const metadata: Metadata = { title: 'Users' };
 
 export default async function UsersPage() {
-  const user = await requireAdminOr404();
-  const canManageAccess = !isSgauthCutoverPassed();
+  await requireAdminOr404();
 
   const users = await getUsersForAdmin();
 
@@ -23,26 +18,10 @@ export default async function UsersPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Users"
-        description="Manage platform accounts and admin access."
-        actions={
-          canManageAccess && (
-            <CreateUserDialog
-              trigger={
-                <Button>
-                  <ACTION_ICONS.create />
-                  Create user
-                </Button>
-              }
-            />
-          )
-        }
+        description="Platform accounts. Admin access follows SGA executive positions in SGAuth."
       />
 
-      <UsersTable
-        users={users}
-        currentUserId={user.id}
-        canManageAccess={canManageAccess}
-      />
+      <UsersTable users={users} />
     </div>
   );
 }

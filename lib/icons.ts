@@ -44,7 +44,6 @@ import {
   RotateCcw,
   SearchX,
   Send,
-  ShieldCheck,
   ShieldOff,
   Trash2,
   TriangleAlert,
@@ -147,8 +146,6 @@ type Action =
   | 'addManager'
   | 'removeManager'
   | 'deactivate'
-  | 'promote'
-  | 'demote'
   | 'clearFilters'
   | 'pending'
   | 'more'
@@ -176,8 +173,6 @@ export const ACTION_ICONS: Record<Action, LucideIcon> = {
   addManager: UserPlus,
   removeManager: UserMinus,
   deactivate: UserRoundX,
-  promote: ShieldCheck,
-  demote: ShieldOff,
   clearFilters: FunnelX,
   pending: LoaderCircle,
   more: Ellipsis,
