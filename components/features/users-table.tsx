@@ -1,12 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useQueryStates } from 'nuqs';
-import { toast } from 'sonner';
-
-import { deactivateUser, toggleUserAdmin } from '@/prisma/actions/users';
 
 import { USER_ROLE_FILTER_OPTIONS } from '@/lib/constants';
 import {
@@ -30,8 +27,7 @@ import {
 
 import { Badge, badgeVariants } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { DataTable, DataTableRowActions } from '@/components/ui/data-table';
+import { DataTable } from '@/components/ui/data-table';
 import {
   DataTableToolbar,
   DataTableToolbarField,
@@ -49,24 +45,6 @@ import {
 
 interface UsersTableProps {
   users: AdminUserListItem[];
-  currentUserId: string;
-  canManageAccess: boolean;
-}
-
-// Row snapshot for a pending confirmation — captured at click time rather
-// than looked up by id later, so the dialog stays readable naming the right
-// user even if a revalidation drops the row mid-flight.
-interface AdminTarget {
-  id: string;
-  displayName: string;
-  email: string;
-  name: string | null;
-  makeAdmin: boolean;
-}
-
-interface DeactivateTarget {
-  id: string;
-  displayName: string;
 }
 
 // preventDefault stops Radix's composed onClose from reversing our setOpen(true).
@@ -101,11 +79,7 @@ function ManagedPositionsOverflow({
   );
 }
 
-export function UsersTable({
-  users,
-  currentUserId,
-  canManageAccess,
-}: UsersTableProps) {
+export function UsersTable({ users }: UsersTableProps) {
   const [query, setQuery] = useState('');
   // shallow: the page filters in memory over the already-fetched user list
   // and must not refetch; replace: toggling a checkbox shouldn't stack history.
@@ -114,35 +88,7 @@ export function UsersTable({
     history: 'replace',
     shallow: true,
   });
-  // `*Target` is never nulled on close — only replaced on the next open —
-  // so the dialog's title/description keep the last valid value through
-  // Radix's exit animation instead of re-rendering "undefined" mid-fade.
-  // `*DialogOpen` alone drives visibility.
-  const [adminTarget, setAdminTarget] = useState<AdminTarget | null>(null);
-  const [adminDialogOpen, setAdminDialogOpen] = useState(false);
-  const [deactivateTarget, setDeactivateTarget] =
-    useState<DeactivateTarget | null>(null);
-  const [deactivateDialogOpen, setDeactivateDialogOpen] = useState(false);
-  const [isTogglingAdmin, startToggleTransition] = useTransition();
-  const [isDeactivating, startDeactivateTransition] = useTransition();
-
-  function openAdminDialog(user: AdminUserListItem) {
-    setAdminTarget({
-      id: user.id,
-      displayName: displayUserName(user),
-      email: user.email,
-      name: getUserName(user),
-      makeAdmin: !user.isAdmin,
-    });
-    setAdminDialogOpen(true);
-  }
-
-  function openDeactivateDialog(user: AdminUserListItem) {
-    setDeactivateTarget({ id: user.id, displayName: displayUserName(user) });
-    setDeactivateDialogOpen(true);
-  }
-
-  const ALL_COLUMNS: DataTableColumn<AdminUserListItem>[] = useMemo(
+  const COLUMNS: DataTableColumn<AdminUserListItem>[] = useMemo(
     () => [
       {
         key: 'user',
@@ -266,55 +212,8 @@ export function UsersTable({
           );
         },
       },
-      {
-        key: 'actions',
-        header: 'Actions',
-        headClassName: 'w-48 text-right',
-        cellClassName: 'text-right',
-        cell: (u) => {
-          const isSelf = u.id === currentUserId;
-          return (
-            <DataTableRowActions className="justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={isSelf}
-                title={
-                  isSelf ? 'You cannot change your own admin role' : undefined
-                }
-                aria-disabled={isSelf}
-                onClick={() => openAdminDialog(u)}
-              >
-                {u.isAdmin ? <ACTION_ICONS.demote /> : <ACTION_ICONS.promote />}
-                {u.isAdmin ? 'Remove admin' : 'Make admin'}
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                disabled={isSelf}
-                title={
-                  isSelf ? 'You cannot deactivate your own account' : undefined
-                }
-                aria-disabled={isSelf}
-                onClick={() => openDeactivateDialog(u)}
-              >
-                <ACTION_ICONS.deactivate />
-                Deactivate
-              </Button>
-            </DataTableRowActions>
-          );
-        },
-      },
     ],
-    [currentUserId],
-  );
-
-  const COLUMNS = useMemo(
-    () =>
-      ALL_COLUMNS.filter(
-        (column) => canManageAccess || column.key !== 'actions',
-      ),
-    [ALL_COLUMNS, canManageAccess],
+    [],
   );
 
   const roleOptions = useMemo(
@@ -356,47 +255,6 @@ export function UsersTable({
     void setParams(null);
   }
 
-  function handleToggleAdminConfirm() {
-    if (!adminTarget) return;
-    const target = adminTarget;
-    startToggleTransition(async () => {
-      try {
-        const result = await toggleUserAdmin({
-          userId: target.id,
-          makeAdmin: target.makeAdmin,
-        });
-        if (result?.error) {
-          toast.error(result.error);
-          return;
-        }
-        toast.success(
-          target.makeAdmin ? 'User promoted to admin.' : 'Admin removed.',
-        );
-        setAdminDialogOpen(false);
-      } catch {
-        toast.error('Something went wrong. Please try again.');
-      }
-    });
-  }
-
-  function handleDeactivateConfirm() {
-    if (!deactivateTarget) return;
-    const target = deactivateTarget;
-    startDeactivateTransition(async () => {
-      try {
-        const result = await deactivateUser({ userId: target.id });
-        if (result?.error) {
-          toast.error(result.error);
-          return;
-        }
-        toast.success('User deactivated.');
-        setDeactivateDialogOpen(false);
-      } catch {
-        toast.error('Something went wrong. Please try again.');
-      }
-    });
-  }
-
   if (users.length === 0)
     return (
       <EmptyState
@@ -407,260 +265,155 @@ export function UsersTable({
     );
 
   return (
-    <>
-      <TooltipProvider delayDuration={300}>
-        <div className="flex flex-col gap-4">
-          <DataTableToolbar>
-            <DataTableToolbarField label="Role" htmlFor="users-role-filter">
-              <MultiSelect
-                id="users-role-filter"
-                options={roleOptions}
-                values={params.roles}
-                onValuesChange={(roles) => void setParams({ roles })}
-                placeholder="All roles"
-                noun="role"
-              />
-            </DataTableToolbarField>
+    <TooltipProvider delayDuration={300}>
+      <div className="flex flex-col gap-4">
+        <DataTableToolbar>
+          <DataTableToolbarField label="Role" htmlFor="users-role-filter">
+            <MultiSelect
+              id="users-role-filter"
+              options={roleOptions}
+              values={params.roles}
+              onValuesChange={(roles) => void setParams({ roles })}
+              placeholder="All roles"
+              noun="role"
+            />
+          </DataTableToolbarField>
 
-            {positionOptions.length > 0 && (
-              <DataTableToolbarField
-                label="Managed position"
-                htmlFor="users-position-filter"
-              >
-                <MultiSelect
-                  id="users-position-filter"
-                  options={positionOptions}
-                  values={params.positionIds}
-                  onValuesChange={(positionIds) =>
-                    void setParams({ positionIds })
-                  }
-                  placeholder="All positions"
-                  noun="position"
-                  searchable
-                />
-              </DataTableToolbarField>
-            )}
-
+          {positionOptions.length > 0 && (
             <DataTableToolbarField
-              label="Search"
-              htmlFor="users-search"
-              className="sm:w-64"
+              label="Managed position"
+              htmlFor="users-position-filter"
             >
-              <Input
-                id="users-search"
-                placeholder="Search by name or email"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
+              <MultiSelect
+                id="users-position-filter"
+                options={positionOptions}
+                values={params.positionIds}
+                onValuesChange={(positionIds) =>
+                  void setParams({ positionIds })
+                }
+                placeholder="All positions"
+                noun="position"
+                searchable
               />
             </DataTableToolbarField>
+          )}
 
-            {isFiltered && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={clearFilters}
-                className="w-full sm:w-auto"
-              >
-                <ACTION_ICONS.clearFilters />
-                Clear filters
-              </Button>
-            )}
+          <DataTableToolbarField
+            label="Search"
+            htmlFor="users-search"
+            className="sm:w-64"
+          >
+            <Input
+              id="users-search"
+              placeholder="Search by name or email"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </DataTableToolbarField>
 
-            <p
-              aria-live="polite"
-              className="text-muted-foreground w-full text-sm sm:ml-auto sm:w-auto sm:self-end"
+          {isFiltered && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearFilters}
+              className="w-full sm:w-auto"
             >
-              {formatTableCount({
-                shown: filtered.length,
-                total: users.length,
-                noun: 'user',
-                isFiltered,
-              })}
-              {` · ${adminCount} ${adminCount === 1 ? 'admin' : 'admins'} · ${managerCount} ${managerCount === 1 ? 'manager' : 'managers'}`}
-            </p>
-          </DataTableToolbar>
+              <ACTION_ICONS.clearFilters />
+              Clear filters
+            </Button>
+          )}
 
-          <DataTable
-            rows={filtered}
-            columns={COLUMNS}
-            getRowKey={(u) => u.id}
-            caption="Users"
-            defaultSort={{ key: 'roles', direction: 'asc' }}
-            noMatchMessage="No users match your filters."
-            tableClassName="table-fixed [&]:w-auto"
-            mobileCard={(user) => {
-              const isSelf = user.id === currentUserId;
-              const isManager = getUserRoleTokens(user).includes('manager');
-              const appCount = user._count.applications;
-              const name = getUserName(user);
-              return (
-                <div className="flex flex-col gap-3 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-col">
-                      <span className="font-medium">{name ?? user.email}</span>
-                      {name && (
-                        <span className="text-muted-foreground text-xs">
-                          {user.email}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap justify-end gap-1">
-                      {user.isAdmin && <Badge variant="default">Admin</Badge>}
-                      {isManager && <Badge variant="secondary">Manager</Badge>}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                    <span className="text-muted-foreground">
-                      Joined{' '}
-                      <LocalTime date={user.createdAt} precision="date" />
-                    </span>
-                    <span className="text-muted-foreground">
-                      {user.lastLoginAt ? (
-                        <>
-                          Last sign-in{' '}
-                          <LocalTime
-                            date={user.lastLoginAt}
-                            precision="relative"
-                          />
-                        </>
-                      ) : (
-                        'No sign-in recorded'
-                      )}
-                    </span>
-                    {appCount > 0 ? (
-                      <Button
-                        variant="link"
-                        size="sm"
-                        asChild
-                        className="h-auto p-0"
-                      >
-                        <Link href={`/manage/applications?userId=${user.id}`}>
-                          {appCount}{' '}
-                          {appCount === 1 ? 'application' : 'applications'}
-                        </Link>
-                      </Button>
-                    ) : (
-                      <span className="text-muted-foreground">
-                        0 applications
+          <p
+            aria-live="polite"
+            className="text-muted-foreground w-full text-sm sm:ml-auto sm:w-auto sm:self-end"
+          >
+            {formatTableCount({
+              shown: filtered.length,
+              total: users.length,
+              noun: 'user',
+              isFiltered,
+            })}
+            {` · ${adminCount} ${adminCount === 1 ? 'admin' : 'admins'} · ${managerCount} ${managerCount === 1 ? 'manager' : 'managers'}`}
+          </p>
+        </DataTableToolbar>
+
+        <DataTable
+          rows={filtered}
+          columns={COLUMNS}
+          getRowKey={(u) => u.id}
+          caption="Users"
+          defaultSort={{ key: 'roles', direction: 'asc' }}
+          noMatchMessage="No users match your filters."
+          tableClassName="table-fixed [&]:w-auto"
+          mobileCard={(user) => {
+            const isManager = getUserRoleTokens(user).includes('manager');
+            const appCount = user._count.applications;
+            const name = getUserName(user);
+            return (
+              <div className="flex flex-col gap-3 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-col">
+                    <span className="font-medium">{name ?? user.email}</span>
+                    {name && (
+                      <span className="text-muted-foreground text-xs">
+                        {user.email}
                       </span>
                     )}
                   </div>
-                  {isManager && (
-                    <div className="flex flex-wrap gap-1">
-                      {user.managedPositions.map((pos) => (
-                        <Badge key={pos.id} variant="outline">
-                          {pos.title}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-                  {canManageAccess && (
-                    <DataTableRowActions>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={isSelf}
-                        title={
-                          isSelf
-                            ? 'You cannot change your own admin role'
-                            : undefined
-                        }
-                        aria-disabled={isSelf}
-                        onClick={() => openAdminDialog(user)}
-                      >
-                        {user.isAdmin ? (
-                          <ACTION_ICONS.demote />
-                        ) : (
-                          <ACTION_ICONS.promote />
-                        )}
-                        {user.isAdmin ? 'Remove admin' : 'Make admin'}
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        disabled={isSelf}
-                        title={
-                          isSelf
-                            ? 'You cannot deactivate your own account'
-                            : undefined
-                        }
-                        aria-disabled={isSelf}
-                        onClick={() => openDeactivateDialog(user)}
-                      >
-                        <ACTION_ICONS.deactivate />
-                        Deactivate
-                      </Button>
-                    </DataTableRowActions>
+                  <div className="flex flex-wrap justify-end gap-1">
+                    {user.isAdmin && <Badge variant="default">Admin</Badge>}
+                    {isManager && <Badge variant="secondary">Manager</Badge>}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <span className="text-muted-foreground">
+                    Joined <LocalTime date={user.createdAt} precision="date" />
+                  </span>
+                  <span className="text-muted-foreground">
+                    {user.lastLoginAt ? (
+                      <>
+                        Last sign-in{' '}
+                        <LocalTime
+                          date={user.lastLoginAt}
+                          precision="relative"
+                        />
+                      </>
+                    ) : (
+                      'No sign-in recorded'
+                    )}
+                  </span>
+                  {appCount > 0 ? (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      asChild
+                      className="h-auto p-0"
+                    >
+                      <Link href={`/manage/applications?userId=${user.id}`}>
+                        {appCount}{' '}
+                        {appCount === 1 ? 'application' : 'applications'}
+                      </Link>
+                    </Button>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      0 applications
+                    </span>
                   )}
                 </div>
-              );
-            }}
-          />
-        </div>
-      </TooltipProvider>
-
-      {canManageAccess && (
-        <>
-          <ConfirmDialog
-            open={adminDialogOpen}
-            onOpenChange={setAdminDialogOpen}
-            title={
-              adminTarget?.makeAdmin
-                ? `Make ${adminTarget.displayName} an admin?`
-                : `Remove admin from ${adminTarget?.displayName}?`
-            }
-            description={
-              adminTarget?.makeAdmin ? (
-                <>
-                  Admins can manage every position, view every application, and
-                  promote or deactivate other users.{' '}
-                  {adminTarget.name
-                    ? `${adminTarget.displayName} (${adminTarget.email})`
-                    : adminTarget.displayName}{' '}
-                  gets full access immediately.
-                </>
-              ) : (
-                adminTarget && (
-                  <>
-                    {adminTarget.name
-                      ? `${adminTarget.displayName} (${adminTarget.email})`
-                      : adminTarget.displayName}{' '}
-                    will lose access to admin-only pages and keep only the
-                    positions they manage.
-                  </>
-                )
-              )
-            }
-            confirmLabel={
-              adminTarget?.makeAdmin ? 'Make admin' : 'Remove admin'
-            }
-            pendingLabel={
-              adminTarget?.makeAdmin ? 'Making admin…' : 'Removing…'
-            }
-            destructive={!adminTarget?.makeAdmin}
-            isPending={isTogglingAdmin}
-            onConfirm={handleToggleAdminConfirm}
-          />
-
-          <ConfirmDialog
-            open={deactivateDialogOpen}
-            onOpenChange={setDeactivateDialogOpen}
-            title={`Deactivate ${deactivateTarget?.displayName}?`}
-            description={
-              <>
-                {deactivateTarget?.displayName} will be signed out immediately
-                and blocked from signing back in. Reactivating requires a direct
-                database change — contact engineering.
-              </>
-            }
-            confirmLabel="Deactivate"
-            pendingLabel="Deactivating…"
-            destructive
-            isPending={isDeactivating}
-            onConfirm={handleDeactivateConfirm}
-          />
-        </>
-      )}
-    </>
+                {isManager && (
+                  <div className="flex flex-wrap gap-1">
+                    {user.managedPositions.map((pos) => (
+                      <Badge key={pos.id} variant="outline">
+                        {pos.title}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          }}
+        />
+      </div>
+    </TooltipProvider>
   );
 }
