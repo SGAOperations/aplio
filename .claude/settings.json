@@ -1,5 +1,7 @@
 {
-  "env": { "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1" },
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
   "permissions": {
     "allow": [
       "Bash(gh *)",
@@ -35,9 +37,6 @@
       "Edit(**)",
       "Write(**)",
       "Read(~/.claude/plugins/**)",
-      "Bash(node scripts/port-artifacts.mjs *)",
-      "Bash(node scripts/port-worktrees.mjs *)",
-      "Bash(node scripts/port-budget.mjs *)",
       "WebFetch(domain:nextjs.org)",
       "WebFetch(domain:ui.shadcn.com)",
       "WebFetch(domain:code.claude.com)"
@@ -67,7 +66,11 @@
       "Bash(find -execdir *)",
       "Bash(find -delete*)",
       "Bash(find -ok *)",
-      "Bash(find -okdir *)"
+      "Bash(find -okdir *)",
+      "Bash(git stash)",
+      "Bash(git stash *)",
+      "Bash(git -C * stash)",
+      "Bash(git -C * stash *)"
     ]
   },
   "enabledPlugins": {
