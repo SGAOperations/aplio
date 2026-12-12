@@ -3,38 +3,17 @@
   "portVersion": "2.0",
   "tracker": "github",
   "repo": "SGAOperations/aplio",
-  "branches": {
-    "integration": "dev",
-    "production": "main"
-  },
+  "branches": { "integration": "dev", "production": "main" },
   "commands": {
-    "bootstrap": [
-      "npm ci",
-      "npm run prisma:generate"
-    ],
+    "bootstrap": ["npm ci", "npm run prisma:generate"],
     "checks": [
-      {
-        "run": "npm run prettier:check",
-        "fix": "npm run prettier:fix"
-      },
-      {
-        "run": "npm run eslint:check",
-        "fix": null
-      },
-      {
-        "run": "npm run tsc:check",
-        "fix": null
-      },
-      {
-        "run": "npm run test",
-        "fix": null
-      }
+      { "run": "npm run prettier:check", "fix": "npm run prettier:fix" },
+      { "run": "npm run eslint:check", "fix": null },
+      { "run": "npm run tsc:check", "fix": null },
+      { "run": "npm run test", "fix": null }
     ]
   },
-  "docs": {
-    "engineering": "docs/ENGINEERING.md",
-    "design": "docs/DESIGN.md"
-  },
+  "docs": { "engineering": "docs/ENGINEERING.md", "design": "docs/DESIGN.md" },
   "models": {
     "plan": "opus",
     "impl": "sonnet",
@@ -42,32 +21,15 @@
     "revise": "sonnet"
   },
   "labels": {},
-  "modules": {
-    "approvalGate": true,
-    "release": true,
-    "scope": true
-  },
+  "modules": { "approvalGate": true, "release": true, "scope": true },
   "release": {
     "versionSource": "package",
-    "versionFiles": [
-      "package.json",
-      "package-lock.json"
-    ],
+    "versionFiles": ["package.json", "package-lock.json"],
     "versionCommand": "npm version {{version}} --no-git-tag-version --allow-same-version"
   },
   "reviewCycleCap": 5,
-  "budget": {
-    "wallClockMinutes": null
-  },
-  "concurrency": {
-    "sharedFiles": [],
-    "overlapThreshold": 2
-  },
-  "sessionRequiredPaths": [
-    "CLAUDE.md",
-    ".claude/**"
-  ],
-  "extraAllow": [
-    "Bash(npx shadcn@latest *)"
-  ]
+  "budget": { "wallClockMinutes": null },
+  "concurrency": { "sharedFiles": [], "overlapThreshold": 2 },
+  "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"],
+  "extraAllow": ["Bash(npx shadcn@latest *)"]
 }
