@@ -1160,20 +1160,6 @@ export const APPLICANT_ACTION_BLOCKED_REASONS: Record<
 export const PRIVACY_HREF = '/privacy';
 export const TERMS_HREF = '/terms';
 
-export const createUserSchema = z.object({
-  // Lowercased to match Better Auth, which lowercases before its
-  // case-sensitive lookup on sign-in. A mixed-case invite would miss that
-  // lookup and — the unique index being case-sensitive too — succeed as a
-  // second, non-admin row instead of resolving the invited one.
-  email: z
-    .string()
-    .trim()
-    .email('Enter a valid email address.')
-    .transform((value) => value.toLowerCase()),
-  name: z.string().trim().optional(),
-  isAdmin: z.boolean().default(false),
-});
-
 // Maximum character length for a user's full name — shared between the zod schema
 // in the server action and the client-side NameField component.
 export const NAME_MAX_LENGTH = 100;

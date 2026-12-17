@@ -316,7 +316,7 @@ model PositionApplicationAnswer {
   @@unique([applicationId, positionQuestionId])
 }
 
-// Better Auth owns the three models below; ids come from the DB (generateId: false).
+// Legacy Better Auth tables: unused, retained until their own drop migration.
 
 model Session {
   id        String   @id @default(uuid(7))

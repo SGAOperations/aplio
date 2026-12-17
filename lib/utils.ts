@@ -37,7 +37,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Trimmed name, or `null` if blank — Better Auth can write `''` on first sign-in. */
+/** Trimmed name, or `null` if blank. */
 export function getUserName(user: { name: string | null }): string | null {
   return user.name?.trim() || null;
 }
