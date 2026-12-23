@@ -226,8 +226,7 @@ export const getPositionForApply = cache(async function getPositionForApply(
   });
 });
 
-// Cross-position data — admin-gated callers only. Filtered post-fetch so
-// isAcceptingApplications stays the single source of truth.
+// Admin-gated callers only. Post-filter so isAcceptingApplications stays the single source of truth.
 export async function getOpenPositionsSummary(
   take?: number,
 ): Promise<OpenPositionSummaryItem[]> {

@@ -61,8 +61,7 @@ beforeAll(async () => {
   draftPosition = await createTestPosition(admin, { status: 'draft' });
   deletedPosition = await createTestPosition(admin, { deletedAt: new Date() });
   upcomingPosition = await createTestPosition(admin, { opensAt: days(5) });
-  // Title sorts before 'vitest-position-*' to guarantee it appears first alphabetically,
-  // making the take-after-filter regression test deterministic.
+  // Title sorts first alphabetically — makes take-after-filter regression deterministic.
   closedByDatePosition = await createTestPosition(admin, {
     title: 'vitest-aaa-closed-by-date',
     closesAt: days(-1),
@@ -164,10 +163,7 @@ describe('getOpenPositionsSummary', () => {
   });
 
   it('applies take after filtering, not before', async () => {
-    // closedByDatePosition has title 'vitest-aaa-...' so it sorts first alphabetically
-    // among our fixtures. With the old bug (take applied to findMany), take=1 would
-    // return only closedByDatePosition, then filter would remove it, yielding [].
-    // With the fix (take applied after filter), we get 1 accepting position.
+    // closedByDatePosition sorts first; with the old bug take=1 would select then filter it out, yielding [].
     const positions = await getOpenPositionsSummary(1);
     expect(positions).toHaveLength(1);
     expect(positions[0]!.id).not.toBe(closedByDatePosition.id);
