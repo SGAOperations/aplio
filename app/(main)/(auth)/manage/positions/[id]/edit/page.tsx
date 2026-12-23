@@ -73,6 +73,9 @@ export default async function EditPositionPage({
       ? dateInfo
       : null;
   const draftPastOpenDate = draftPastDate?.label === 'Was scheduled to open';
+  // Stale-emphasis drafts always carry a date; PositionDateInfo.date is now
+  // nullable — narrow here so tsc accepts its use below.
+  const draftPastCloseDate = draftPastDate?.date ?? null;
 
   const [deletionSummary, stats] = await Promise.all([
     user.isAdmin ? getPositionDeletionSummary(position.id) : null,
@@ -111,13 +114,13 @@ export default async function EditPositionPage({
           </p>
         </WarningCallout>
       )}
-      {draftPastDate && !draftPastOpenDate && (
+      {draftPastDate && !draftPastOpenDate && draftPastCloseDate && (
         <WarningCallout>
           <div className="flex flex-col gap-1">
             <p className="font-medium">This position was scheduled to close.</p>
             <p>
               Its close date passed on{' '}
-              <LocalTime date={draftPastDate.date} precision="date" />, but
+              <LocalTime date={draftPastCloseDate} precision="date" />, but
               it&apos;s still a draft, so applicants can&apos;t see it. Give it
               a future close date, or{' '}
               {user.isAdmin

@@ -275,7 +275,9 @@ export type PositionDateInfo = {
     | 'Closed'
     | 'Was scheduled to open'
     | 'Was scheduled to close';
-  date: Date;
+  // null for a manually-closed position (status 'closed') — closesAt is the
+  // scheduled deadline, not the actual close time, and may be in the future.
+  date: Date | null;
   emphasis: 'live' | 'calm' | 'stale';
 };
 
@@ -286,7 +288,9 @@ export type DeadlineTier = 'upcoming' | 'distant' | 'soon' | 'urgent' | 'past';
 export type DeadlineInfo = {
   tier: DeadlineTier;
   label: 'Opens' | 'Closes' | 'Closed';
-  date: Date;
+  // null for a manually-closed position (status 'closed') — same reason as
+  // PositionDateInfo.date; accepting/upcoming/soon/urgent tiers are non-null.
+  date: Date | null;
   // Short form ("5d"); null when no countdown applies.
   compactCountdown: string | null;
 };
