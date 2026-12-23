@@ -31,7 +31,8 @@ function classNameOf(element: unknown): string {
 
 function textContentOf(element: unknown): string {
   function collect(node: unknown): string {
-    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (typeof node === 'string' || typeof node === 'number')
+      return String(node);
     const el = node as { props?: { children?: unknown } } | null;
     if (!el?.props) return '';
     const children = el.props.children;

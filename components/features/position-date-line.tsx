@@ -55,7 +55,8 @@ export function PositionDateLine({
       <span>
         {dateInfo.date ? (
           <>
-            {dateInfo.label} <LocalTime date={dateInfo.date} precision="datetime" />
+            {dateInfo.label}{' '}
+            <LocalTime date={dateInfo.date} precision="datetime" />
           </>
         ) : (
           dateInfo.label

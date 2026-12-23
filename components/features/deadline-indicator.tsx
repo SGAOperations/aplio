@@ -66,11 +66,11 @@ export function DeadlineIndicator({
 
     case 'distant':
     case 'soon':
-      if (!emphasizeUrgency) return mutedLine;
+      if (!emphasizeUrgency || !info.date) return mutedLine;
       return emphasizedLine(<LocalTime date={info.date} precision="date" />);
 
     case 'urgent':
-      if (!emphasizeUrgency) return mutedLine;
+      if (!emphasizeUrgency || !info.date) return mutedLine;
       return emphasizedLine(
         <LocalTime date={info.date} precision="date">
           {`${info.compactCountdown} left`}
