@@ -7,6 +7,7 @@ import {
 } from '@/prisma/data/positions';
 
 import {
+  buildAcceptingPositionWhere,
   buildApplicationScopeWhere,
   buildApplicationWhere,
   buildReviewablePositionWhere,
@@ -539,11 +540,19 @@ export async function getMyApplicationStatusCounts(
 // Returns cross-user data — reviewer-gated callers only.
 export async function getApplicationStatusCounts(
   reviewer: Reviewer,
+  now: Date = new Date(),
 ): Promise<Partial<Record<$Enums.ApplicationStatus, number>>> {
   const rows = await prisma.application.groupBy({
     by: ['status'],
-    // Position-level scoping only — no status filter, so draft/withdrawn count too.
-    where: buildApplicationScopeWhere(reviewer),
+    // Position-level scoping only; drafts count only on accepting positions so the
+    // Dashboard Draft stat card stays consistent with the drafts list it links to.
+    where: {
+      ...buildApplicationScopeWhere(reviewer),
+      OR: [
+        { status: { not: 'draft' } },
+        { position: buildAcceptingPositionWhere(now) },
+      ],
+    },
     _count: true,
   });
 
@@ -799,10 +808,14 @@ export async function getAllApplications(
 function buildDraftListWhere(
   user: Reviewer,
   filters: ApplicationFilters,
+  now: Date = new Date(),
 ): Prisma.ApplicationWhereInput {
   return {
-    ...buildApplicationScopeWhere(user),
+    deletedAt: null,
     status: 'draft',
+    position: {
+      AND: [buildReviewablePositionWhere(user), buildAcceptingPositionWhere(now)],
+    },
     ...(filters.positionIds?.length
       ? { positionId: { in: filters.positionIds } }
       : {}),
@@ -854,9 +867,10 @@ export async function getDraftApplications(
   user: Reviewer,
   filters: ApplicationFilters,
   page = 1,
+  now: Date = new Date(),
 ): Promise<DraftApplicationListItem[]> {
   return prisma.application.findMany({
-    where: buildDraftListWhere(user, filters),
+    where: buildDraftListWhere(user, filters, now),
     select: {
       id: true,
       createdAt: true,
@@ -876,9 +890,10 @@ export async function getDraftApplications(
 export async function getDraftApplicationsCount(
   user: Reviewer,
   filters: ApplicationFilters,
+  now: Date = new Date(),
 ): Promise<number> {
   return prisma.application.count({
-    where: buildDraftListWhere(user, filters),
+    where: buildDraftListWhere(user, filters, now),
   });
 }
 
@@ -887,9 +902,10 @@ export async function getDraftApplicationsCount(
 export async function getAllDraftApplications(
   user: Reviewer,
   filters: ApplicationFilters,
+  now: Date = new Date(),
 ): Promise<DraftApplicationListItem[]> {
   return prisma.application.findMany({
-    where: buildDraftListWhere(user, filters),
+    where: buildDraftListWhere(user, filters, now),
     select: {
       id: true,
       createdAt: true,

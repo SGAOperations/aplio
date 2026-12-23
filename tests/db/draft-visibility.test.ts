@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Application, Position, User } from '@/prisma/client';
 import {
+  getAllDraftApplications,
   getApplicationForReview,
   getDraftApplications,
   getDraftApplicationsCount,
@@ -180,5 +181,115 @@ describe('getDraftApplications / getDraftApplicationsCount', () => {
     const rows = await getDraftApplications(managerA, {});
     const row = rows.find((r) => r.id === blankNameDraft.id);
     expect(row?.user.email).toBe(blankNameApplicant.email);
+  });
+});
+
+describe('closed-position draft exclusion', () => {
+  it('excludes drafts on a status:closed position for manager and admin', async () => {
+    const manager = await createTestUser();
+    const closedPosition = await createTestPosition(manager, {
+      managers: [manager],
+      status: 'closed',
+    });
+    const applicant = await createTestUser();
+    const draft = await createTestApplication(applicant, closedPosition, {
+      status: 'draft',
+    });
+
+    const now = new Date();
+    const rows = await getDraftApplications(manager, {}, 1, now);
+    expect(rows.map((r) => r.id)).not.toContain(draft.id);
+    expect(await getDraftApplicationsCount(manager, {}, now)).toBe(0);
+
+    const adminRows = await getDraftApplications(admin, {}, 1, now);
+    expect(adminRows.map((r) => r.id)).not.toContain(draft.id);
+  });
+
+  it('excludes drafts on an open position past its closesAt deadline', async () => {
+    const manager = await createTestUser();
+    const past = new Date(Date.now() - 60 * 60 * 1000);
+    const pastDeadlinePosition = await createTestPosition(manager, {
+      managers: [manager],
+      status: 'open',
+      closesAt: past,
+    });
+    const applicant = await createTestUser();
+    const draft = await createTestApplication(applicant, pastDeadlinePosition, {
+      status: 'draft',
+    });
+
+    const now = new Date();
+    const rows = await getDraftApplications(manager, {}, 1, now);
+    expect(rows.map((r) => r.id)).not.toContain(draft.id);
+    expect(await getDraftApplicationsCount(manager, {}, now)).toBe(0);
+
+    const adminRows = await getDraftApplications(admin, {}, 1, now);
+    expect(adminRows.map((r) => r.id)).not.toContain(draft.id);
+  });
+
+  it('still shows a draft on an open position within its window', async () => {
+    const manager = await createTestUser();
+    const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const acceptingPosition = await createTestPosition(manager, {
+      managers: [manager],
+      status: 'open',
+      closesAt: future,
+    });
+    const applicant = await createTestUser();
+    const draft = await createTestApplication(applicant, acceptingPosition, {
+      status: 'draft',
+    });
+
+    const now = new Date();
+    const rows = await getDraftApplications(manager, {}, 1, now);
+    expect(rows.map((r) => r.id)).toContain(draft.id);
+  });
+
+  it('a submitted application on a closed position is unaffected by the draft filter', async () => {
+    const manager = await createTestUser();
+    const closedPosition = await createTestPosition(manager, {
+      managers: [manager],
+      status: 'closed',
+    });
+    const applicant = await createTestUser();
+    await createTestApplication(applicant, closedPosition, {
+      status: 'applied',
+    });
+
+    // getDraftApplications only fetches drafts — submitted rows are simply not in scope
+    const now = new Date();
+    const rows = await getDraftApplications(manager, {}, 1, now);
+    // no draft should appear, submitted application is not returned here
+    expect(rows.every((r) => r.position.id !== closedPosition.id)).toBe(true);
+  });
+
+  it('getAllDraftApplications also excludes drafts on closed/past-deadline positions', async () => {
+    const manager = await createTestUser();
+    const closedPosition = await createTestPosition(manager, {
+      managers: [manager],
+      status: 'closed',
+    });
+    const past = new Date(Date.now() - 60 * 60 * 1000);
+    const pastDeadlinePosition = await createTestPosition(manager, {
+      managers: [manager],
+      status: 'open',
+      closesAt: past,
+    });
+    const applicant1 = await createTestUser();
+    const draft1 = await createTestApplication(applicant1, closedPosition, {
+      status: 'draft',
+    });
+    const applicant2 = await createTestUser();
+    const draft2 = await createTestApplication(
+      applicant2,
+      pastDeadlinePosition,
+      { status: 'draft' },
+    );
+
+    const now = new Date();
+    const rows = await getAllDraftApplications(manager, {}, now);
+    const ids = rows.map((r) => r.id);
+    expect(ids).not.toContain(draft1.id);
+    expect(ids).not.toContain(draft2.id);
   });
 });
