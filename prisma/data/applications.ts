@@ -814,7 +814,10 @@ function buildDraftListWhere(
     deletedAt: null,
     status: 'draft',
     position: {
-      AND: [buildReviewablePositionWhere(user), buildAcceptingPositionWhere(now)],
+      AND: [
+        buildReviewablePositionWhere(user),
+        buildAcceptingPositionWhere(now),
+      ],
     },
     ...(filters.positionIds?.length
       ? { positionId: { in: filters.positionIds } }

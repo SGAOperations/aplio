@@ -691,7 +691,9 @@ describe('getApplicationStatusCounts / getRecentApplications position scope vs r
     const applicant1 = await createTestUser();
     await createTestApplication(applicant1, openPosition, { status: 'draft' });
     const applicant2 = await createTestUser();
-    await createTestApplication(applicant2, closedPosition, { status: 'draft' });
+    await createTestApplication(applicant2, closedPosition, {
+      status: 'draft',
+    });
     const applicant3 = await createTestUser();
     await createTestApplication(applicant3, pastDeadlinePosition, {
       status: 'draft',
