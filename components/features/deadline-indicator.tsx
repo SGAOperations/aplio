@@ -39,7 +39,11 @@ export function DeadlineIndicator({
     >
       {variant === 'full' && <Icon className="size-4 shrink-0" />}
       {info.tier === 'upcoming' && `${info.label} `}
-      <LocalTime date={info.date} precision="date" />
+      {info.date !== null ? (
+        <LocalTime date={info.date} precision="date" />
+      ) : (
+        info.label
+      )}
     </span>
   );
 
