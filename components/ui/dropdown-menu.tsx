@@ -218,7 +218,7 @@ function DropdownMenuSubTrigger({
       {...props}
     >
       {children}
-      <ChevronRightIcon className="text-current ml-auto size-4" />
+      <ChevronRightIcon className="ml-auto size-4 text-current" />
     </DropdownMenuPrimitive.SubTrigger>
   );
 }
