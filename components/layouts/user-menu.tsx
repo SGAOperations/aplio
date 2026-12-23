@@ -120,7 +120,7 @@ export function UserMenu({ identity, onNavigate }: UserMenuProps) {
         />
         <DropdownMenuSeparator />
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger className="gap-2">
+          <DropdownMenuSubTrigger>
             <SunMoon />
             Theme
           </DropdownMenuSubTrigger>
