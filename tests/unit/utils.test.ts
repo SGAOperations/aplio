@@ -524,7 +524,10 @@ describe('isOpenPastCloseDate', () => {
 // Shared standard-position defaults for PositionActivity.
 const STANDARD: Pick<
   PositionActivity,
-  'type' | 'nominationsStatus' | 'nominationsClosesAt' | 'lastNominationDecisionAt'
+  | 'type'
+  | 'nominationsStatus'
+  | 'nominationsClosesAt'
+  | 'lastNominationDecisionAt'
 > = {
   type: 'standard',
   nominationsStatus: 'draft',

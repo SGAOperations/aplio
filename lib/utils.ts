@@ -379,7 +379,8 @@ export function getWindowAvailability(
 ): PositionAvailability {
   if (window.status !== 'open') return 'unavailable';
   if (window.opensAt !== null && now < window.opensAt) return 'upcoming';
-  if (window.closesAt !== null && now > window.closesAt) return 'closed_by_date';
+  if (window.closesAt !== null && now > window.closesAt)
+    return 'closed_by_date';
   return 'accepting';
 }
 

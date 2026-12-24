@@ -8,8 +8,8 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Application, Position, User } from '@/prisma/client';
-import { getManagedPositions } from '@/prisma/data/positions';
 import { getNominationCountsByApplication } from '@/prisma/data/nominations';
+import { getManagedPositions } from '@/prisma/data/positions';
 
 import { MANAGED_POSITIONS_WINDOW_DAYS } from '@/lib/constants';
 import { prisma } from '@/lib/prisma';
@@ -39,7 +39,6 @@ beforeAll(async () => {
     managers: [manager],
     status: 'closed',
     closesAt: staleAt,
-    // @ts-expect-error — senate type not in overrides helper, raw prisma data
     type: 'senate',
   });
 
@@ -74,7 +73,9 @@ describe('@@unique([applicationId, email])', () => {
       ],
     });
 
-    const count = await prisma.nomination.count({ where: { applicationId: appA.id } });
+    const count = await prisma.nomination.count({
+      where: { applicationId: appA.id },
+    });
     expect(count).toBe(2);
   });
 
@@ -162,7 +163,6 @@ describe('senate archive rule: lastNominationDecisionAt', () => {
       managers: [manager],
       status: 'closed',
       closesAt: staleAt,
-      // @ts-expect-error — senate type not in overrides helper
       type: 'senate',
       nominationsClosesAt: staleAt,
     });
@@ -194,7 +194,6 @@ describe('senate archive rule: lastNominationDecisionAt', () => {
       managers: [manager],
       status: 'closed',
       closesAt: staleAt,
-      // @ts-expect-error — senate type not in overrides helper
       type: 'senate',
       nominationsClosesAt: staleAt,
     });

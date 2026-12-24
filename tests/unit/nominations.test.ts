@@ -40,7 +40,9 @@ describe('countNominations', () => {
 
   it('computes missing as max(0, required - accepted)', () => {
     expect(countNominations([row(A, AC)], 3).missing).toBe(2);
-    expect(countNominations([row(A, AC), row(A, CM), row(A, AC)], 3).missing).toBe(0);
+    expect(
+      countNominations([row(A, AC), row(A, CM), row(A, AC)], 3).missing,
+    ).toBe(0);
   });
 
   it('communityLimit is floor(required / 2)', () => {
@@ -57,10 +59,18 @@ describe('countNominations', () => {
     // reviewingOverLimit = max(0, min(3, 6+3-7)) = max(0, min(3, 2)) = 2
     // missing = max(0, 15 - 10) = 5
     const rows = [
-      ...Array(6).fill(null).map(() => row(A, CM)),
-      ...Array(4).fill(null).map(() => row(A, AC)),
-      ...Array(3).fill(null).map(() => row(R, CM)),
-      ...Array(2).fill(null).map(() => row(R, AC)),
+      ...Array(6)
+        .fill(null)
+        .map(() => row(A, CM)),
+      ...Array(4)
+        .fill(null)
+        .map(() => row(A, AC)),
+      ...Array(3)
+        .fill(null)
+        .map(() => row(R, CM)),
+      ...Array(2)
+        .fill(null)
+        .map(() => row(R, AC)),
     ];
     const result = countNominations(rows, 15);
     expect(result).toEqual({
@@ -95,10 +105,7 @@ describe('countNominations', () => {
 
   it('no over-limit flags when community stays within limit', () => {
     // required=10, communityLimit=5; 2 accepted community, 2 reviewing community
-    const rows = [
-      row(A, CM), row(A, CM), row(A, AC),
-      row(R, CM), row(R, CM),
-    ];
+    const rows = [row(A, CM), row(A, CM), row(A, AC), row(R, CM), row(R, CM)];
     const result = countNominations(rows, 10);
     expect(result.acceptedOverLimit).toBe(0);
     expect(result.reviewingOverLimit).toBe(0);
@@ -106,7 +113,9 @@ describe('countNominations', () => {
 
   it('reviewingOverLimit is 0 when reviewingCommunity is 0 regardless of accepted community', () => {
     // 5 accepted community, limit=4 → acceptedOverLimit=1 but no reviewing to flag
-    const rows = Array(5).fill(null).map(() => row(A, CM));
+    const rows = Array(5)
+      .fill(null)
+      .map(() => row(A, CM));
     const result = countNominations(rows, 8);
     expect(result.reviewingOverLimit).toBe(0);
     expect(result.acceptedOverLimit).toBe(1);

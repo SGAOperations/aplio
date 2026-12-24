@@ -73,7 +73,8 @@ export type PositionQuestionForEdit = Prisma.PositionQuestionGetPayload<{
 
 // Server-only — updatedAt/lastStatusChangeAt feed isPositionActive and never
 // cross to a client. `questions` is the mapped PositionQuestionForEdit shape,
-// not a raw select; lastStatusChangeAt comes from withPositionActivity, not a select.
+// not a raw select; lastStatusChangeAt/lastNominationDecisionAt come from
+// withPositionActivity, not a select.
 export type PositionForEdit = Prisma.PositionGetPayload<{
   select: {
     id: true;
@@ -83,11 +84,15 @@ export type PositionForEdit = Prisma.PositionGetPayload<{
     opensAt: true;
     closesAt: true;
     updatedAt: true;
+    type: true;
+    nominationsStatus: true;
+    nominationsClosesAt: true;
     managers: { select: { id: true; name: true; email: true } };
   };
 }> & {
   questions: PositionQuestionForEdit[];
   lastStatusChangeAt: Date | null;
+  lastNominationDecisionAt: Date | null;
   hasApplications: boolean;
 };
 
