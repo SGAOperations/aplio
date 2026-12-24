@@ -23,7 +23,7 @@ export async function VolumeSection({ range }: VolumeSectionProps) {
   const peakDay = maxByValue(volume.series, (p) => p.count);
 
   return (
-    <InsightSection slug="volume" title="Volume">
+    <InsightSection slug="volume" title="Volume" subgrid>
       <InsightTile
         label="Submitted Applications"
         value={volume.n.toLocaleString()}
@@ -48,7 +48,7 @@ export async function VolumeSection({ range }: VolumeSectionProps) {
 
 export function VolumeSectionSkeleton() {
   return (
-    <InsightSectionSkeleton title="Volume">
+    <InsightSectionSkeleton title="Volume" subgrid>
       <InsightTileSkeleton />
       <InsightCardSkeleton />
     </InsightSectionSkeleton>

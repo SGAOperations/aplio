@@ -63,6 +63,9 @@ export default async function InsightsPage({
       <PageHeader
         title="Insights"
         description="How the application pipeline is performing. Days are counted in Eastern Time."
+        actions={
+          hasData ? <InsightsRangeToolbar today={range.toDay} /> : undefined
+        }
       />
 
       {!hasData ? (
@@ -78,7 +81,6 @@ export default async function InsightsPage({
         />
       ) : (
         <>
-          <InsightsRangeToolbar today={range.toDay} />
           <p className="text-muted-foreground text-sm">
             {formatResolvedRange(range.start, range.end)}
           </p>
@@ -86,7 +88,7 @@ export default async function InsightsPage({
           <Suspense fallback={<AttentionSectionSkeleton />}>
             <AttentionSection />
           </Suspense>
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
             <Suspense
               key={`${rangeKey}-volume`}
               fallback={<VolumeSectionSkeleton />}

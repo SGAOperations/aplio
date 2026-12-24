@@ -18,7 +18,7 @@ export async function AttentionSection() {
   return (
     <InsightSection
       slug="attention"
-      title="Old Applications"
+      title="Unanswered Applications"
       note="Right now — not affected by the date range"
     >
       <Card className="gap-2 p-4">
@@ -64,7 +64,7 @@ export async function AttentionSection() {
 
 export function AttentionSectionSkeleton() {
   return (
-    <InsightSectionSkeleton title="Old Applications">
+    <InsightSectionSkeleton title="Unanswered Applications">
       <Card className="gap-2 p-4">
         <div className="flex items-baseline justify-between gap-2">
           <Skeleton className="h-4 w-24" />

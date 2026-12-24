@@ -8,11 +8,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function InsightsLoading() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeaderSkeleton titleWidth="w-24" />
-      <DataTableToolbarSkeleton fields={['sm:w-52']} />
+      <PageHeaderSkeleton
+        titleWidth="w-24"
+        actionsContent={<DataTableToolbarSkeleton fields={['sm:w-52']} />}
+      />
       <Skeleton className="h-5 w-64" />
       <AttentionSectionSkeleton />
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
         <VolumeSectionSkeleton />
         <ReviewSpeedSectionSkeleton />
       </div>
