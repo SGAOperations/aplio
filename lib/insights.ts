@@ -3,19 +3,10 @@ import type { $Enums } from '@/prisma/client';
 import {
   INSIGHTS_AGING_BUCKET_EDGES_DAYS,
   INSIGHTS_AGING_BUCKET_LABELS,
-  INSIGHTS_APPS_PER_APPLICANT_BUCKET_EDGES,
-  INSIGHTS_APPS_PER_APPLICANT_BUCKET_LABELS,
   INSIGHTS_DAILY_MAX_DAYS,
-  INSIGHTS_DEADLINE_RUSH_BUCKET_EDGES_HOURS,
-  INSIGHTS_DEADLINE_RUSH_BUCKET_LABELS,
   INSIGHTS_DEFAULT_RANGE,
   INSIGHTS_DURATION_BUCKET_EDGES_DAYS,
   INSIGHTS_DURATION_BUCKET_LABELS,
-  INSIGHTS_LONG_ANSWER_BUCKET_EDGES_CHARS,
-  INSIGHTS_LONG_ANSWER_BUCKET_LABELS,
-  INSIGHTS_MIN_SAMPLE,
-  INSIGHTS_PROFILE_COMPLETENESS_BUCKET_EDGES,
-  INSIGHTS_PROFILE_COMPLETENESS_BUCKET_LABELS,
   getApplicationStatusRank,
 } from '@/lib/constants';
 import {
@@ -189,38 +180,6 @@ export function bucketAgingDays(days: number[]): CountBucket[] {
   );
 }
 
-export function bucketDeadlineRushHours(hours: number[]): CountBucket[] {
-  return bucketize(
-    hours,
-    INSIGHTS_DEADLINE_RUSH_BUCKET_EDGES_HOURS,
-    INSIGHTS_DEADLINE_RUSH_BUCKET_LABELS,
-  );
-}
-
-export function bucketLongAnswerChars(chars: number[]): CountBucket[] {
-  return bucketize(
-    chars,
-    INSIGHTS_LONG_ANSWER_BUCKET_EDGES_CHARS,
-    INSIGHTS_LONG_ANSWER_BUCKET_LABELS,
-  );
-}
-
-export function bucketAppsPerApplicant(counts: number[]): CountBucket[] {
-  return bucketize(
-    counts,
-    INSIGHTS_APPS_PER_APPLICANT_BUCKET_EDGES,
-    INSIGHTS_APPS_PER_APPLICANT_BUCKET_LABELS,
-  );
-}
-
-export function bucketProfileCompleteness(percents: number[]): CountBucket[] {
-  return bucketize(
-    percents,
-    INSIGHTS_PROFILE_COMPLETENESS_BUCKET_EDGES,
-    INSIGHTS_PROFILE_COMPLETENESS_BUCKET_LABELS,
-  );
-}
-
 /** n/median/mean/histogram from a list of per-row durations in hours. */
 export function summarizeDurationHours(hoursValues: number[]): DurationSummary {
   return {
@@ -305,10 +264,6 @@ export function classifyChoiceValue(
 ): 'option' | 'other' | 'retired' {
   if (options.includes(value)) return 'option';
   return allowOther ? 'other' : 'retired';
-}
-
-export function meetsSample(n: number): boolean {
-  return n >= INSIGHTS_MIN_SAMPLE;
 }
 
 /** "5 hours" under a day, else "3.2 days" — never both units at once. */

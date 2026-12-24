@@ -7,9 +7,6 @@ import type { $Enums } from '@/prisma/client';
 
 import {
   CHOICE_TYPES,
-  INSIGHTS_ABANDONED_DRAFT_DAYS,
-  INSIGHTS_CHART_MAX_ROWS,
-  INSIGHTS_MIN_SAMPLE,
   INSIGHTS_OLDEST_LIST_SIZE,
   INSIGHTS_OTHER_POSITIONS_LABEL,
   INSIGHTS_TOP_POSITION_SERIES,
@@ -18,22 +15,15 @@ import {
 } from '@/lib/constants';
 import {
   bucketAgingDays,
-  bucketAppsPerApplicant,
-  bucketDeadlineRushHours,
-  bucketLongAnswerChars,
-  bucketProfileCompleteness,
   classifyChoiceValue,
   classifyTransition,
   fillSeries,
   fillStackedSeries,
-  median,
-  meetsSample,
   percent,
   summarizeDurationHours,
 } from '@/lib/insights';
 import { prisma } from '@/lib/prisma';
 import type {
-  AnswerRateRow,
   ApplicantInsights,
   AttentionInsights,
   ChoiceDistributionQuestion,
@@ -45,11 +35,7 @@ import type {
   ReviewSpeedInsights,
   VolumeInsights,
 } from '@/lib/types';
-import {
-  calculateAnswerCompletion,
-  displayUserName,
-  getDisplayName,
-} from '@/lib/utils';
+import { displayUserName, getDisplayName } from '@/lib/utils';
 
 // Every aggregate on this admin-only surface lives here — admin-gated callers only.
 
@@ -174,27 +160,11 @@ export async function getAttentionInsights(): Promise<AttentionInsights> {
   };
 }
 
-// ─── Volume (#3, #4, #32, #33) ──────────────────────────────────────────────
-
-function computeOpenDays(
-  window: { opensAt: Date | null; closesAt: Date | null; createdAt: Date },
-  range: InsightsRange,
-  now: Date,
-): number {
-  const windowStart = window.opensAt ?? window.createdAt;
-  const lowerBound = range.start
-    ? Math.max(windowStart.getTime(), range.start.getTime())
-    : windowStart.getTime();
-  const upperCandidates = [range.end.getTime(), now.getTime()];
-  if (window.closesAt) upperCandidates.push(window.closesAt.getTime());
-  const upperBound = Math.min(...upperCandidates);
-  return Math.max(1, (upperBound - lowerBound) / 86_400_000);
-}
+// ─── Volume (#3, #4) ─────────────────────────────────────────────────────────
 
 export async function getVolumeInsights(
   range: InsightsRange,
 ): Promise<VolumeInsights> {
-  const now = new Date();
   const submittedAt = Prisma.sql`a."submittedAt"`;
   const dayOrWeek =
     range.granularity === 'week'
@@ -202,13 +172,7 @@ export async function getVolumeInsights(
       : orgDayTrunc(submittedAt);
   const rangeFilter = Prisma.sql`${rangeStartFilter(submittedAt, range.start)} ${rangeEndFilter(submittedAt, range.end)}`;
 
-  const [
-    seriesRows,
-    byPositionRows,
-    positionRows,
-    heatmapRows,
-    deadlineRushRows,
-  ] = await Promise.all([
+  const [seriesRows, byPositionRows, positionRows] = await Promise.all([
     prisma.$queryRaw<{ day: string; count: bigint }[]>`
         SELECT ${dayOrWeek}::text AS day, count(*)::int AS count
         FROM "Application" a
@@ -225,42 +189,14 @@ export async function getVolumeInsights(
         WHERE a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL ${rangeFilter}
         GROUP BY 1, p.id
       `,
-    prisma.$queryRaw<
-      {
-        positionId: string;
-        title: string;
-        opensAt: Date | null;
-        closesAt: Date | null;
-        createdAt: Date;
-        count: bigint;
-      }[]
-    >`
-        SELECT p.id AS "positionId", p.title, p."opensAt", p."closesAt", p."createdAt",
-               count(*)::int AS count
+    prisma.$queryRaw<{ positionId: string; title: string; count: bigint }[]>`
+        SELECT p.id AS "positionId", p.title, count(*)::int AS count
         FROM "Application" a
         JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
         JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
         WHERE a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL ${rangeFilter}
-        GROUP BY p.id, p.title, p."opensAt", p."closesAt", p."createdAt"
+        GROUP BY p.id, p.title
         ORDER BY count DESC
-      `,
-    prisma.$queryRaw<{ weekday: number; block: number; count: bigint }[]>`
-        SELECT extract(dow FROM ${orgLocal(submittedAt)})::int AS weekday,
-               floor(extract(hour FROM ${orgLocal(submittedAt)}) / 3)::int AS block,
-               count(*)::int AS count
-        FROM "Application" a
-        JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
-        JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
-        WHERE a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL ${rangeFilter}
-        GROUP BY 1, 2
-      `,
-    prisma.$queryRaw<{ hours: number }[]>`
-        SELECT (extract(epoch FROM (p."closesAt" - a."submittedAt")) / 3600)::float8 AS hours
-        FROM "Application" a
-        JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
-        JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
-        WHERE a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL
-          AND p."closesAt" IS NOT NULL ${rangeFilter}
       `,
   ]);
 
@@ -268,13 +204,6 @@ export async function getVolumeInsights(
     new Map(seriesRows.map((r) => [r.day, Number(r.count)])),
     range,
   );
-
-  const mostAppliedAll = positionRows.map((r) => ({
-    positionId: r.positionId,
-    title: r.title,
-    count: Number(r.count),
-  }));
-  const mostAppliedTop = mostAppliedAll.slice(0, INSIGHTS_CHART_MAX_ROWS);
 
   const topRows = positionRows.slice(0, INSIGHTS_TOP_POSITION_SERIES);
   const topIds = new Set(topRows.map((r) => r.positionId));
@@ -295,42 +224,15 @@ export async function getVolumeInsights(
     stackedKeys.map((k) => k.positionId),
   );
 
-  const eligibleForRate = positionRows.filter(
-    (r) => Number(r.count) >= INSIGHTS_MIN_SAMPLE,
-  );
-  const mostAppliedPerOpenDay = eligibleForRate
-    .map((r) => {
-      const openDays = computeOpenDays(r, range, now);
-      const count = Number(r.count);
-      return {
-        positionId: r.positionId,
-        title: r.title,
-        count,
-        openDays,
-        rate: count / openDays,
-      };
-    })
-    .sort((a, b) => b.rate - a.rate);
-
   return {
-    n: mostAppliedAll.reduce((sum, r) => sum + r.count, 0),
+    n: positionRows.reduce((sum, r) => sum + Number(r.count), 0),
     series,
     stackedSeries,
     stackedKeys,
-    mostAppliedTop,
-    mostAppliedAll,
-    mostAppliedPerOpenDay,
-    droppedFromRate: positionRows.length - eligibleForRate.length,
-    heatmap: heatmapRows.map((r) => ({
-      weekday: r.weekday,
-      block: r.block,
-      count: Number(r.count),
-    })),
-    deadlineRush: bucketDeadlineRushHours(deadlineRushRows.map((r) => r.hours)),
   };
 }
 
-// ─── Review Speed (#1, #2, #5, T1) ──────────────────────────────────────────
+// ─── Review Speed (#1, T1) ───────────────────────────────────────────────────
 
 // Pre-history submissions have no real event to measure against — survivorship bias.
 function coveredFilter(historyStart: Date | null): Prisma.Sql {
@@ -347,14 +249,7 @@ export async function getReviewSpeedInsights(
   const historyStart = await getInsightsHistoryStart();
   const covered = coveredFilter(historyStart);
 
-  const [
-    totalCountRows,
-    coveredCountRows,
-    decisionRows,
-    firstReplyRows,
-    timeInStageRows,
-    timeToCompleteRows,
-  ] = await Promise.all([
+  const [totalCountRows, coveredCountRows, decisionRows] = await Promise.all([
     prisma.$queryRaw<{ count: bigint }[]>`
       SELECT count(*)::int AS count
       FROM "Application" a
@@ -382,63 +277,14 @@ export async function getReviewSpeedInsights(
       ) first_decision ON true
       WHERE a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL ${rangeFilter} ${covered}
     `,
-    prisma.$queryRaw<{ hours: number }[]>`
-      SELECT (extract(epoch FROM (first_reply."createdAt" - a."submittedAt")) / 3600)::float8 AS hours
-      FROM "Application" a
-      JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
-      JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
-      JOIN LATERAL (
-        SELECT e."createdAt" FROM "ApplicationStatusEvent" e
-        WHERE e."applicationId" = a.id AND e."from" = 'applied'::"ApplicationStatus"
-          AND e."to" <> 'withdrawn'::"ApplicationStatus" AND e."createdAt" >= a."submittedAt"
-        ORDER BY e."createdAt" ASC LIMIT 1
-      ) first_reply ON true
-      WHERE a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL ${rangeFilter} ${covered}
-    `,
-    prisma.$queryRaw<{ to: string; hours: number }[]>`
-      WITH ordered_events AS (
-        SELECT e."to", e."createdAt",
-               LEAD(e."createdAt") OVER (PARTITION BY e."applicationId" ORDER BY e."createdAt") AS "nextAt"
-        FROM "ApplicationStatusEvent" e
-        JOIN "Application" a ON a.id = e."applicationId" AND a."deletedAt" IS NULL
-        JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
-        JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
-        WHERE e."from" IS NOT NULL
-      )
-      SELECT "to"::text AS "to", (extract(epoch FROM ("nextAt" - "createdAt")) / 3600)::float8 AS hours
-      FROM ordered_events
-      WHERE "nextAt" IS NOT NULL
-        AND "to" IN (${Prisma.join(UNRESOLVED_APPLICATION_STATUSES)})
-        ${rangeStartFilter(Prisma.sql`"createdAt"`, range.start)} ${rangeEndFilter(Prisma.sql`"createdAt"`, range.end)}
-    `,
-    prisma.$queryRaw<{ hours: number }[]>`
-      SELECT (extract(epoch FROM (a."submittedAt" - a."createdAt")) / 3600)::float8 AS hours
-      FROM "Application" a
-      JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
-      JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
-      WHERE a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL ${rangeFilter} ${covered}
-        AND NOT EXISTS (
-          SELECT 1 FROM "ApplicationStatusEvent" e
-          WHERE e."applicationId" = a.id AND e."from" IS NOT NULL AND e."to" = 'withdrawn'::"ApplicationStatus"
-        )
-    `,
   ]);
 
   const totalCount = Number(totalCountRows[0]?.count ?? 0);
   const coveredCount = Number(coveredCountRows[0]?.count ?? 0);
   const coverage = { coveredCount, totalCount, historyStart };
-
   const timeToDecision = summarizeDurationHours(
     decisionRows.map((r) => r.hours),
   );
-  const firstReply = summarizeDurationHours(firstReplyRows.map((r) => r.hours));
-
-  const timeInStage = UNRESOLVED_APPLICATION_STATUSES.map((status) => {
-    const hours = timeInStageRows
-      .filter((r) => r.to === status)
-      .map((r) => r.hours);
-    return { status, n: hours.length, medianHours: median(hours) };
-  });
 
   return {
     timeToDecision: {
@@ -446,15 +292,6 @@ export async function getReviewSpeedInsights(
       awaitingCount: coveredCount - timeToDecision.n,
       coverage,
     },
-    firstReply: {
-      ...firstReply,
-      awaitingCount: coveredCount - firstReply.n,
-      coverage,
-    },
-    timeInStage,
-    timeToComplete: summarizeDurationHours(
-      timeToCompleteRows.map((r) => r.hours),
-    ),
   };
 }
 
@@ -502,7 +339,7 @@ export async function getPipelineInsights(
   };
 }
 
-// ─── Funnel (#10, #11, #12, #19) ────────────────────────────────────────────
+// ─── Funnel (#10) ────────────────────────────────────────────────────────────
 
 export async function getFunnelInsights(
   range: InsightsRange,
@@ -510,160 +347,26 @@ export async function getFunnelInsights(
   const createdAt = Prisma.sql`a."createdAt"`;
   const cohortRangeFilter = Prisma.sql`${rangeStartFilter(createdAt, range.start)} ${rangeEndFilter(createdAt, range.end)}`;
 
-  const [conversionRows, abandonedRows] = await Promise.all([
-    prisma.$queryRaw<
-      { positionId: string; title: string; starts: bigint; converted: bigint }[]
-    >`
-      SELECT p.id AS "positionId", p.title,
-             count(*)::int AS starts,
-             count(*) FILTER (WHERE a."submittedAt" IS NOT NULL)::int AS converted
-      FROM "Application" a
-      JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
-      JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
-      WHERE a."deletedAt" IS NULL ${cohortRangeFilter}
-      GROUP BY p.id, p.title
-    `,
-    prisma.$queryRaw<
-      {
-        applicationId: string;
-        positionId: string;
-        title: string;
-        lastOrder: number | null;
-        ageDays: number;
-      }[]
-    >`
-      WITH abandoned AS (
-        SELECT a.id, a."positionId", p.title, a."updatedAt"
-        FROM "Application" a
-        JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
-        JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
-        WHERE a."deletedAt" IS NULL AND a.status = 'draft'::"ApplicationStatus"
-          AND a."updatedAt" < now() - (${INSIGHTS_ABANDONED_DRAFT_DAYS} || ' days')::interval
-          ${cohortRangeFilter}
-      )
-      SELECT ab.id AS "applicationId", ab."positionId", ab.title,
-             max(pq."order") AS "lastOrder",
-             (extract(epoch FROM (now() - ab."updatedAt")) / 86400)::float8 AS "ageDays"
-      FROM abandoned ab
-      LEFT JOIN "PositionApplicationAnswer" paa
-        ON paa."applicationId" = ab.id AND paa."deletedAt" IS NULL
-        AND EXISTS (SELECT 1 FROM unnest(paa.value) v WHERE btrim(v) <> '')
-      LEFT JOIN "PositionQuestion" pq
-        ON pq.id = paa."positionQuestionId" AND pq."deletedAt" IS NULL
-      GROUP BY ab.id, ab."positionId", ab.title, ab."updatedAt"
-    `,
-  ]);
+  const conversionRows = await prisma.$queryRaw<
+    { starts: bigint; converted: bigint }[]
+  >`
+    SELECT count(*)::int AS starts,
+           count(*) FILTER (WHERE a."submittedAt" IS NOT NULL)::int AS converted
+    FROM "Application" a
+    JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
+    JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
+    WHERE a."deletedAt" IS NULL ${cohortRangeFilter}
+  `;
 
-  const conversion = conversionRows.map((r) => ({
-    positionId: r.positionId,
-    title: r.title,
-    starts: Number(r.starts),
-    converted: Number(r.converted),
-  }));
-  const totalStarts = conversion.reduce((sum, r) => sum + r.starts, 0);
-  const totalConverted = conversion.reduce((sum, r) => sum + r.converted, 0);
-  const conversionByPosition = conversion
-    .filter((r) => r.starts >= INSIGHTS_MIN_SAMPLE)
-    .map((r) => ({ ...r, rate: percent(r.converted, r.starts) }));
-
-  const abandonment = {
-    count: abandonedRows.length,
-    ageBuckets: bucketAgingDays(abandonedRows.map((r) => r.ageDays)),
-  };
-
-  const positionIds = [...new Set(abandonedRows.map((r) => r.positionId))];
-  const liveQuestions = positionIds.length
-    ? await prisma.positionQuestion.findMany({
-        where: { positionId: { in: positionIds }, deletedAt: null },
-        select: { positionId: true, label: true, order: true },
-        orderBy: { order: 'asc' },
-      })
-    : [];
-  const questionsByPosition = new Map<
-    string,
-    { label: string; order: number }[]
-  >();
-  for (const q of liveQuestions) {
-    const list = questionsByPosition.get(q.positionId) ?? [];
-    list.push({ label: q.label, order: q.order });
-    questionsByPosition.set(q.positionId, list);
-  }
-
-  function nextQuestionLabel(positionId: string, lastOrder: number | null) {
-    const questions = questionsByPosition.get(positionId) ?? [];
-    const next = questions.find(
-      (q) => lastOrder === null || q.order > lastOrder,
-    );
-    return next?.label ?? null;
-  }
-
-  const dropoffByPosition = new Map<
-    string,
-    { title: string; total: number; groups: Map<number | null, number> }
-  >();
-  for (const row of abandonedRows) {
-    const entry = dropoffByPosition.get(row.positionId) ?? {
-      title: row.title,
-      total: 0,
-      groups: new Map<number | null, number>(),
-    };
-    entry.total += 1;
-    entry.groups.set(row.lastOrder, (entry.groups.get(row.lastOrder) ?? 0) + 1);
-    dropoffByPosition.set(row.positionId, entry);
-  }
-
-  const dropoff = [...dropoffByPosition.entries()]
-    .filter(([, v]) => v.total >= INSIGHTS_MIN_SAMPLE)
-    .flatMap(([positionId, v]) =>
-      [...v.groups.entries()].map(([lastOrder, count]) => ({
-        positionId,
-        title: v.title,
-        nextQuestionLabel: nextQuestionLabel(positionId, lastOrder),
-        count,
-      })),
-    )
-    .sort((a, b) => b.count - a.count)
-    .slice(0, INSIGHTS_CHART_MAX_ROWS);
-
-  const cohortPositionIds = conversion
-    .filter((r) => r.starts >= INSIGHTS_MIN_SAMPLE)
-    .map((r) => r.positionId);
-  const requiredCounts = cohortPositionIds.length
-    ? await prisma.positionQuestion.groupBy({
-        by: ['positionId'],
-        where: {
-          positionId: { in: cohortPositionIds },
-          deletedAt: null,
-          required: true,
-        },
-        _count: { _all: true },
-      })
-    : [];
-  const requiredCountByPosition = new Map(
-    requiredCounts.map((r) => [r.positionId, r._count._all]),
-  );
-  const formLengthVsConversion = conversionByPosition.map((r) => ({
-    positionId: r.positionId,
-    title: r.title,
-    requiredQuestionCount: requiredCountByPosition.get(r.positionId) ?? 0,
-    conversionRate: r.rate ?? 0,
-    starts: r.starts,
-  }));
+  const starts = Number(conversionRows[0]?.starts ?? 0);
+  const converted = Number(conversionRows[0]?.converted ?? 0);
 
   return {
-    conversion: {
-      starts: totalStarts,
-      converted: totalConverted,
-      rate: percent(totalConverted, totalStarts),
-    },
-    conversionByPosition,
-    abandonment,
-    dropoff,
-    formLengthVsConversion,
+    conversion: { starts, converted, rate: percent(converted, starts) },
   };
 }
 
-// ─── Questions (#15, #16, #17, #18) ─────────────────────────────────────────
+// ─── Questions (#16) ─────────────────────────────────────────────────────────
 
 const NON_EMPTY_VALUE = (col: Prisma.Sql) =>
   Prisma.sql`EXISTS (SELECT 1 FROM unnest(${col}) v WHERE btrim(v) <> '')`;
@@ -682,53 +385,11 @@ export async function getQuestionInsights(
   )`;
 
   const [
-    totalSubmittedRows,
-    globalAnswerRows,
-    positionAnswerRows,
     globalChoiceValueRows,
     globalChoiceNRows,
     positionChoiceValueRows,
     positionChoiceNRows,
-    longAnswerRows,
   ] = await Promise.all([
-    prisma.$queryRaw<
-      { count: bigint }[]
-    >`${withSubmitted} SELECT count(*)::int AS count FROM submitted`,
-    prisma.$queryRaw<{ questionId: string; label: string; answered: bigint }[]>`
-      ${withSubmitted}
-      SELECT gq.id AS "questionId", gq.label, count(*) FILTER (
-        WHERE gaa.id IS NOT NULL AND ${NON_EMPTY_VALUE(Prisma.sql`gaa.value`)}
-      )::int AS answered
-      FROM "GlobalQuestion" gq
-      CROSS JOIN submitted s
-      LEFT JOIN "GlobalApplicationAnswer" gaa
-        ON gaa."globalQuestionId" = gq.id AND gaa."applicationId" = s.id AND gaa."deletedAt" IS NULL
-      WHERE gq."deletedAt" IS NULL AND gq.required = false
-      GROUP BY gq.id, gq.label
-    `,
-    prisma.$queryRaw<
-      {
-        questionId: string;
-        label: string;
-        positionTitle: string;
-        answered: bigint;
-        total: bigint;
-      }[]
-    >`
-      ${withSubmitted}
-      SELECT pq.id AS "questionId", pq.label, p2.title AS "positionTitle",
-        count(*) FILTER (
-          WHERE paa.id IS NOT NULL AND ${NON_EMPTY_VALUE(Prisma.sql`paa.value`)}
-        )::int AS answered,
-        count(*)::int AS total
-      FROM "PositionQuestion" pq
-      JOIN "Position" p2 ON p2.id = pq."positionId" AND p2."deletedAt" IS NULL
-      JOIN submitted s ON s."positionId" = pq."positionId"
-      LEFT JOIN "PositionApplicationAnswer" paa
-        ON paa."positionQuestionId" = pq.id AND paa."applicationId" = s.id AND paa."deletedAt" IS NULL
-      WHERE pq."deletedAt" IS NULL AND pq.required = false
-      GROUP BY pq.id, pq.label, p2.title
-    `,
     prisma.$queryRaw<{ questionId: string; value: string; count: bigint }[]>`
       ${withSubmitted}
       SELECT gq.id AS "questionId", v AS value, count(*)::int AS count
@@ -771,44 +432,7 @@ export async function getQuestionInsights(
         AND ${NON_EMPTY_VALUE(Prisma.sql`paa.value`)}
       GROUP BY pq.id
     `,
-    prisma.$queryRaw<{ chars: number }[]>`
-      ${withSubmitted}
-      SELECT char_length(gaa.value[1]) AS chars
-      FROM "GlobalApplicationAnswer" gaa
-      JOIN submitted s ON s.id = gaa."applicationId"
-      WHERE gaa."deletedAt" IS NULL AND gaa."questionType" = 'long_answer'::"QuestionType"
-        AND gaa.value[1] IS NOT NULL AND btrim(gaa.value[1]) <> ''
-      UNION ALL
-      SELECT char_length(paa.value[1]) AS chars
-      FROM "PositionApplicationAnswer" paa
-      JOIN submitted s ON s.id = paa."applicationId"
-      WHERE paa."deletedAt" IS NULL AND paa."questionType" = 'long_answer'::"QuestionType"
-        AND paa.value[1] IS NOT NULL AND btrim(paa.value[1]) <> ''
-    `,
   ]);
-
-  const totalSubmitted = Number(totalSubmittedRows[0]?.count ?? 0);
-
-  const answerRates: AnswerRateRow[] = [
-    ...globalAnswerRows.map((r) => ({
-      questionId: r.questionId,
-      label: r.label,
-      scope: 'global' as const,
-      positionTitle: null,
-      answered: Number(r.answered),
-      total: totalSubmitted,
-      rate: percent(Number(r.answered), totalSubmitted),
-    })),
-    ...positionAnswerRows.map((r) => ({
-      questionId: r.questionId,
-      label: r.label,
-      scope: 'position' as const,
-      positionTitle: r.positionTitle,
-      answered: Number(r.answered),
-      total: Number(r.total),
-      rate: percent(Number(r.answered), Number(r.total)),
-    })),
-  ].sort((a, b) => (a.rate ?? 101) - (b.rate ?? 101));
 
   const choiceQuestionIds = [
     ...new Set([
@@ -871,165 +495,37 @@ export async function getQuestionInsights(
     })
     .filter((q): q is ChoiceDistributionQuestion => q !== null);
 
-  const otherUsage = choiceDistributions
-    .map((q) => {
-      const meta = choiceQuestionMeta.get(q.questionId);
-      if (!meta?.allowOther) return null;
-      const otherCount = q.values
-        .filter((v) => v.kind === 'other')
-        .reduce((sum, v) => sum + v.count, 0);
-      return {
-        questionId: q.questionId,
-        label: q.label,
-        rate: percent(otherCount, q.n),
-        n: q.n,
-      };
-    })
-    .filter((o): o is NonNullable<typeof o> => o !== null);
-
-  const longAnswerChars = longAnswerRows.map((r) => r.chars);
-
-  return {
-    answerRates,
-    choiceDistributions,
-    otherUsage,
-    longAnswerEffort: {
-      n: longAnswerChars.length,
-      medianChars: median(longAnswerChars),
-      buckets: bucketLongAnswerChars(longAnswerChars),
-    },
-  };
+  return { choiceDistributions };
 }
 
-// ─── Applicants (#20, #21, #22, #23, T3) ────────────────────────────────────
+// ─── Applicants (#20) ────────────────────────────────────────────────────────
 
 export async function getApplicantInsights(
   range: InsightsRange,
 ): Promise<ApplicantInsights> {
   const submittedAt = Prisma.sql`a."submittedAt"`;
   const rangeFilter = Prisma.sql`${rangeStartFilter(submittedAt, range.start)} ${rangeEndFilter(submittedAt, range.end)}`;
-  const createdAt = Prisma.sql`u."createdAt"`;
 
-  const [
-    perApplicantRows,
-    newVsReturningRows,
-    signupsRows,
-    requiredGlobalQuestions,
-  ] = await Promise.all([
-    prisma.$queryRaw<{ userId: string; count: bigint }[]>`
-      SELECT a."userId", count(*)::int AS count
-      FROM "Application" a
-      JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
-      JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
-      WHERE a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL ${rangeFilter}
-      GROUP BY a."userId"
-    `,
-    range.start
-      ? prisma.$queryRaw<{ bucket: string; count: bigint }[]>`
-          SELECT (CASE WHEN u."createdAt" >= ${range.start} THEN 'new' ELSE 'returning' END) AS bucket,
-                 count(DISTINCT a."userId")::int AS count
-          FROM "Application" a
-          JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
-          JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
-          WHERE a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL ${rangeFilter}
-          GROUP BY 1
-        `
-      : Promise.resolve(null),
-    prisma.$queryRaw<{ bucket: string; count: bigint }[]>`
-      SELECT (
-        CASE WHEN EXISTS (
-          SELECT 1 FROM "Application" a2 WHERE a2."userId" = u.id AND a2."deletedAt" IS NULL
-        ) THEN 'draft' ELSE 'none' END
-      ) AS bucket, count(*)::int AS count
-      FROM "User" u
-      WHERE u."deletedAt" IS NULL ${rangeStartFilter(createdAt, range.start)} ${rangeEndFilter(createdAt, range.end)}
-        AND NOT EXISTS (
-          SELECT 1 FROM "Application" a3
-          WHERE a3."userId" = u.id AND a3."deletedAt" IS NULL AND a3."submittedAt" IS NOT NULL
-        )
-      GROUP BY 1
-    `,
-    prisma.globalQuestion.findMany({
-      where: { required: true, deletedAt: null },
-      select: {
-        id: true,
-        label: true,
-        type: true,
-        required: true,
-        options: true,
-        allowOther: true,
-        format: true,
-      },
-    }),
-  ]);
+  const perApplicantRows = await prisma.$queryRaw<
+    { userId: string; count: bigint }[]
+  >`
+    SELECT a."userId", count(*)::int AS count
+    FROM "Application" a
+    JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
+    JOIN "User" u ON u.id = a."userId" AND u."deletedAt" IS NULL
+    WHERE a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL ${rangeFilter}
+    GROUP BY a."userId"
+  `;
 
-  const perApplicantCounts = perApplicantRows.map((r) => Number(r.count));
-  const totalSubmitted = perApplicantCounts.reduce((sum, c) => sum + c, 0);
-
-  const newVsReturning = newVsReturningRows
-    ? {
-        new: Number(
-          newVsReturningRows.find((r) => r.bucket === 'new')?.count ?? 0,
-        ),
-        returning: Number(
-          newVsReturningRows.find((r) => r.bucket === 'returning')?.count ?? 0,
-        ),
-      }
-    : null;
-
-  const usersInRange = await prisma.user.findMany({
-    where: {
-      deletedAt: null,
-      createdAt: { gte: range.start ?? undefined, lte: range.end },
-    },
-    select: { id: true },
-  });
-  const answers =
-    requiredGlobalQuestions.length > 0 && usersInRange.length > 0
-      ? await prisma.globalAnswer.findMany({
-          where: {
-            userId: { in: usersInRange.map((u) => u.id) },
-            globalQuestionId: { in: requiredGlobalQuestions.map((q) => q.id) },
-            deletedAt: null,
-          },
-          select: { userId: true, globalQuestionId: true, value: true },
-        })
-      : [];
-  const answersByUser = new Map<
-    string,
-    { globalQuestionId: string; value: string[] }[]
-  >();
-  for (const a of answers) {
-    const list = answersByUser.get(a.userId) ?? [];
-    list.push(a);
-    answersByUser.set(a.userId, list);
-  }
-  const completenessPercents = usersInRange.map((u) => {
-    const values = new Map(
-      (answersByUser.get(u.id) ?? []).map((a) => [a.globalQuestionId, a.value]),
-    );
-    return calculateAnswerCompletion(requiredGlobalQuestions, values).percent;
-  });
-
+  const counts = perApplicantRows.map((r) => Number(r.count));
   return {
-    totalSubmitted,
+    totalSubmitted: counts.reduce((sum, c) => sum + c, 0),
     uniqueApplicants: perApplicantRows.length,
-    perApplicantBuckets: bucketAppsPerApplicant(perApplicantCounts),
-    repeatApplicantCount: perApplicantCounts.filter((c) => c >= 2).length,
-    newVsReturning,
-    profileCompleteness: bucketProfileCompleteness(completenessPercents),
-    signupsNeverApplied: {
-      startedDraft: Number(
-        signupsRows.find((r) => r.bucket === 'draft')?.count ?? 0,
-      ),
-      neverStarted: Number(
-        signupsRows.find((r) => r.bucket === 'none')?.count ?? 0,
-      ),
-    },
+    repeatApplicantCount: counts.filter((c) => c >= 2).length,
   };
 }
 
-// ─── Positions and Reviewers (#29, #30, #31, T4) ────────────────────────────
+// ─── Positions and Reviewers (#29, #31) ─────────────────────────────────────
 
 export async function getPositionInsights(
   range: InsightsRange,
@@ -1037,18 +533,8 @@ export async function getPositionInsights(
   const submittedAt = Prisma.sql`a."submittedAt"`;
   const rangeFilter = Prisma.sql`${rangeStartFilter(submittedAt, range.start)} ${rangeEndFilter(submittedAt, range.end)}`;
   const windowOpensAt = Prisma.sql`COALESCE(p."opensAt", p."createdAt")`;
-  const historyStart = await getInsightsHistoryStart();
-  const covered = coveredFilter(historyStart);
-  const eventCreatedAt = Prisma.sql`e."createdAt"`;
-  const eventRangeFilter = Prisma.sql`${rangeStartFilter(eventCreatedAt, range.start)} ${rangeEndFilter(eventCreatedAt, range.end)}`;
 
-  const [
-    zeroApplicationRows,
-    timeToFirstRows,
-    managerLoadRows,
-    reviewerEventRows,
-    reviewerDecisionRows,
-  ] = await Promise.all([
+  const [zeroApplicationRows, managerLoadRows] = await Promise.all([
     prisma.$queryRaw<{ positionId: string; title: string }[]>`
       SELECT p.id AS "positionId", p.title
       FROM "Position" p
@@ -1061,16 +547,6 @@ export async function getPositionInsights(
           WHERE a."positionId" = p.id AND a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL ${rangeFilter}
         )
       ORDER BY p.title ASC
-    `,
-    prisma.$queryRaw<{ positionId: string; title: string; days: number }[]>`
-      SELECT p.id AS "positionId", p.title,
-             (extract(epoch FROM (min(a."submittedAt") - ${windowOpensAt})) / 86400)::float8 AS days
-      FROM "Position" p
-      JOIN "Application" a ON a."positionId" = p.id AND a."deletedAt" IS NULL AND a."submittedAt" IS NOT NULL
-      WHERE p."deletedAt" IS NULL
-        AND ${windowOpensAt} >= ${range.start ?? new Date(0)}
-        AND ${windowOpensAt} <= ${range.end}
-      GROUP BY p.id, p.title
     `,
     prisma.$queryRaw<
       {
@@ -1091,74 +567,15 @@ export async function getPositionInsights(
       LEFT JOIN "Application" a ON a."positionId" = p.id AND a."deletedAt" IS NULL
       GROUP BY pm."managerId", u.name, u.email
     `,
-    prisma.$queryRaw<{ reviewerId: string; eventCount: bigint }[]>`
-      SELECT e."changedById" AS "reviewerId", count(*)::int AS "eventCount"
-      FROM "ApplicationStatusEvent" e
-      JOIN "Application" a ON a.id = e."applicationId" AND a."deletedAt" IS NULL
-      JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
-      WHERE e."from" IS NOT NULL AND e."changedById" <> a."userId" ${eventRangeFilter}
-      GROUP BY e."changedById"
-    `,
-    prisma.$queryRaw<{ reviewerId: string; hours: number }[]>`
-      SELECT e."changedById" AS "reviewerId",
-             (extract(epoch FROM (e."createdAt" - a."submittedAt")) / 3600)::float8 AS hours
-      FROM "ApplicationStatusEvent" e
-      JOIN "Application" a ON a.id = e."applicationId" AND a."deletedAt" IS NULL
-      JOIN "Position" p ON p.id = a."positionId" AND p."deletedAt" IS NULL
-      WHERE e."from" IS NOT NULL AND e."changedById" <> a."userId"
-        AND e."to" IN ('accepted', 'rejected') AND e."createdAt" >= a."submittedAt" ${covered} ${eventRangeFilter}
-    `,
   ]);
-
-  const reviewerIds = [
-    ...new Set([
-      ...reviewerEventRows.map((r) => r.reviewerId),
-      ...reviewerDecisionRows.map((r) => r.reviewerId),
-    ]),
-  ];
-  const reviewers = reviewerIds.length
-    ? await prisma.user.findMany({
-        where: { id: { in: reviewerIds } },
-        select: { id: true, name: true, email: true },
-      })
-    : [];
-  const reviewerById = new Map(reviewers.map((r) => [r.id, r]));
-
-  const decisionHoursByReviewer = new Map<string, number[]>();
-  for (const row of reviewerDecisionRows) {
-    const list = decisionHoursByReviewer.get(row.reviewerId) ?? [];
-    list.push(row.hours);
-    decisionHoursByReviewer.set(row.reviewerId, list);
-  }
-
-  const reviewerThroughput = reviewerEventRows
-    .map((r) => {
-      const reviewer = reviewerById.get(r.reviewerId);
-      const decisionHours = decisionHoursByReviewer.get(r.reviewerId) ?? [];
-      return {
-        reviewerId: r.reviewerId,
-        name: reviewer ? displayUserName(reviewer) : 'Former user',
-        eventCount: Number(r.eventCount),
-        decisionN: decisionHours.length,
-        medianDecisionHours: meetsSample(decisionHours.length)
-          ? median(decisionHours)
-          : null,
-      };
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
 
   return {
     zeroApplicationPositions: zeroApplicationRows,
-    timeToFirstApplication: {
-      medianDays: median(timeToFirstRows.map((r) => r.days)),
-      positions: timeToFirstRows,
-    },
     managerLoad: managerLoadRows.map((r) => ({
       managerId: r.managerId,
       name: displayUserName({ name: r.managerName, email: r.managerEmail }),
       submitted: Number(r.submitted),
       unresolved: Number(r.unresolved),
     })),
-    reviewerThroughput,
   };
 }

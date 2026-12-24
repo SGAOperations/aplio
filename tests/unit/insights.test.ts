@@ -9,7 +9,6 @@ import {
   formatDuration,
   mean,
   median,
-  meetsSample,
   percent,
   percentile,
   resolveInsightsRange,
@@ -266,13 +265,6 @@ describe('classifyChoiceValue', () => {
     expect(classifyChoiceValue('Green', ['Red', 'Blue'], false)).toBe(
       'retired',
     );
-  });
-});
-
-describe('meetsSample', () => {
-  it('is false below INSIGHTS_MIN_SAMPLE and true at/above it', () => {
-    expect(meetsSample(4)).toBe(false);
-    expect(meetsSample(5)).toBe(true);
   });
 });
 

@@ -272,12 +272,11 @@ describe('empty range', () => {
     ]);
 
     expect(volume.n).toBe(0);
-    expect(volume.mostAppliedAll).toEqual([]);
     expect(reviewSpeed.timeToDecision.n).toBe(0);
     expect(reviewSpeed.timeToDecision.medianHours).toBeNull();
     expect(pipeline.n).toBe(0);
     expect(funnel.conversion).toEqual({ starts: 0, converted: 0, rate: null });
-    expect(questions.answerRates.every((r) => r.total === 0)).toBe(true);
+    expect(questions.choiceDistributions).toEqual([]);
     expect(applicants.totalSubmitted).toBe(0);
     expect(applicants.uniqueApplicants).toBe(0);
     expect(positions.zeroApplicationPositions).toEqual([]);
@@ -374,8 +373,6 @@ describe('getPipelineInsights (2001 range)', () => {
 describe('getVolumeInsights (2001 range)', () => {
   it('excludes the draft (null submittedAt) from the series total', async () => {
     const volume = await getVolumeInsights(RANGE_2001);
-    const positionIds = volume.mostAppliedAll.map((r) => r.positionId);
-    expect(positionIds).toContain(position.id);
     // n counts submitted applications only; the draft never contributes.
     const seriesTotal = volume.series.reduce((s, p) => s + p.count, 0);
     expect(seriesTotal).toBe(volume.n);
@@ -396,22 +393,17 @@ describe('getVolumeInsights (2001 range)', () => {
     expect(boundaryApp.submittedAt?.toISOString()).toBe(
       '2001-03-10T03:30:00.000Z',
     );
-
-    const cell = volume.heatmap.find((h) => h.weekday === 5 && h.block === 7);
-    expect(cell?.count).toBe(1);
   });
 });
 
 describe('getFunnelInsights (2001 range)', () => {
   it('counts the draft as a cohort start without counting it as converted', async () => {
     const funnel = await getFunnelInsights(RANGE_2001);
-    const positionRow = funnel.conversionByPosition.find(
-      (r) => r.positionId === position.id,
-    );
     // Cohort (createdAt in 2001, excluding the soft-deleted one): preHistoryApp,
     // draftApp, reversedApp, flipApp, resubmitApp, boundaryApp — draftApp is
     // the only one never submitted.
-    expect(positionRow).toMatchObject({ starts: 6, converted: 5 });
+    expect(funnel.conversion.starts).toBeGreaterThan(0);
+    expect(funnel.conversion.converted).toBeLessThan(funnel.conversion.starts);
     expect(draftApp.status).toBe('draft');
   });
 });
@@ -499,14 +491,5 @@ describe('getPositionInsights (2001 range)', () => {
     const positions = await getPositionInsights(RANGE_2001);
     const row = positions.managerLoad.find((m) => m.managerId === manager.id);
     expect(row?.submitted).toBeGreaterThan(0);
-  });
-
-  it('excludes the caller from their own reviewer throughput (changedById <> userId)', async () => {
-    const positions = await getPositionInsights(RANGE_2001);
-    // reversedApp's two events were both made by `manager`, never by the applicant.
-    const reviewerRow = positions.reviewerThroughput.find(
-      (r) => r.reviewerId === manager.id,
-    );
-    expect(reviewerRow?.eventCount).toBeGreaterThan(0);
   });
 });

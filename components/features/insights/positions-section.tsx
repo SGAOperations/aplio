@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import { getPositionInsights } from '@/prisma/data/insights';
 
-import { formatDuration, maxByValue } from '@/lib/insights';
+import { maxByValue } from '@/lib/insights';
 import type { InsightsRange } from '@/lib/types';
 
 import { InsightBarChart } from '@/components/features/insights/insight-bar-chart';
@@ -54,40 +54,6 @@ export async function PositionsSection({ range }: PositionsSectionProps) {
         )}
       </Card>
 
-      <Card className="gap-2 p-4">
-        <h3 className="text-sm font-semibold">Time to First Application</h3>
-        <p className="text-muted-foreground text-xs">
-          Time from a position opening to its first submission.
-        </p>
-        {positions.timeToFirstApplication.medianDays !== null && (
-          <p className="text-sm">
-            Median{' '}
-            {formatDuration(positions.timeToFirstApplication.medianDays * 24)}
-          </p>
-        )}
-        {positions.timeToFirstApplication.positions.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            No positions opened in this range with a submission yet.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {positions.timeToFirstApplication.positions
-              .slice(0, 10)
-              .map((p) => (
-                <li
-                  key={p.positionId}
-                  className="flex items-center justify-between gap-2 text-sm"
-                >
-                  <span className="truncate">{p.title}</span>
-                  <span className="text-muted-foreground shrink-0 text-xs">
-                    {formatDuration(p.days * 24)}
-                  </span>
-                </li>
-              ))}
-          </ul>
-        )}
-      </Card>
-
       <InsightCard
         title="Manager Load"
         description="Submitted and currently-unresolved applications, per manager of the position."
@@ -107,35 +73,6 @@ export async function PositionsSection({ range }: PositionsSectionProps) {
           }))}
         />
       </InsightCard>
-
-      <Card className="gap-2 p-4">
-        <h3 className="text-sm font-semibold">Reviewer Throughput</h3>
-        <p className="text-muted-foreground text-xs">
-          Status changes each reviewer made in this range. Small numbers — not a
-          ranking.
-        </p>
-        {positions.reviewerThroughput.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            No reviewer activity in this range.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {positions.reviewerThroughput.map((r) => (
-              <li
-                key={r.reviewerId}
-                className="flex items-center justify-between gap-2 text-sm"
-              >
-                <span className="truncate">{r.name}</span>
-                <span className="text-muted-foreground shrink-0 text-xs">
-                  {r.eventCount} changes
-                  {r.medianDecisionHours !== null &&
-                    ` · median ${formatDuration(r.medianDecisionHours)} to decide`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
     </InsightSection>
   );
 }
@@ -143,8 +80,6 @@ export async function PositionsSection({ range }: PositionsSectionProps) {
 export function PositionsSectionSkeleton() {
   return (
     <InsightSectionSkeleton title="Positions and Reviewers">
-      <InsightCardSkeleton />
-      <InsightCardSkeleton />
       <InsightCardSkeleton />
       <InsightCardSkeleton />
     </InsightSectionSkeleton>

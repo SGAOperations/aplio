@@ -708,15 +708,6 @@ export interface VolumeInsights {
   series: SeriesPoint[];
   stackedSeries: StackedSeriesPoint[];
   stackedKeys: StackedSeriesKey[];
-  mostAppliedTop: PositionCountRow[];
-  mostAppliedAll: PositionCountRow[];
-  mostAppliedPerOpenDay: (PositionCountRow & {
-    openDays: number;
-    rate: number;
-  })[];
-  droppedFromRate: number;
-  heatmap: { weekday: number; block: number; count: number }[];
-  deadlineRush: CountBucket[];
 }
 
 export interface ReviewSpeedInsights {
@@ -724,16 +715,6 @@ export interface ReviewSpeedInsights {
     awaitingCount: number;
     coverage: InsightsCoverage;
   };
-  firstReply: DurationSummary & {
-    awaitingCount: number;
-    coverage: InsightsCoverage;
-  };
-  timeInStage: {
-    status: $Enums.ApplicationStatus;
-    n: number;
-    medianHours: number | null;
-  }[];
-  timeToComplete: DurationSummary;
 }
 
 export interface PipelineInsights {
@@ -745,37 +726,6 @@ export interface PipelineInsights {
 
 export interface FunnelInsights {
   conversion: { starts: number; converted: number; rate: number | null };
-  conversionByPosition: {
-    positionId: string;
-    title: string;
-    starts: number;
-    converted: number;
-    rate: number | null;
-  }[];
-  abandonment: { count: number; ageBuckets: CountBucket[] };
-  dropoff: {
-    positionId: string;
-    title: string;
-    nextQuestionLabel: string | null;
-    count: number;
-  }[];
-  formLengthVsConversion: {
-    positionId: string;
-    title: string;
-    requiredQuestionCount: number;
-    conversionRate: number;
-    starts: number;
-  }[];
-}
-
-export interface AnswerRateRow {
-  questionId: string;
-  label: string;
-  scope: 'global' | 'position';
-  positionTitle: string | null;
-  answered: number;
-  total: number;
-  rate: number | null;
 }
 
 export interface ChoiceDistributionQuestion {
@@ -790,48 +740,21 @@ export interface ChoiceDistributionQuestion {
 }
 
 export interface QuestionInsights {
-  answerRates: AnswerRateRow[];
   choiceDistributions: ChoiceDistributionQuestion[];
-  otherUsage: {
-    questionId: string;
-    label: string;
-    rate: number | null;
-    n: number;
-  }[];
-  longAnswerEffort: {
-    n: number;
-    medianChars: number | null;
-    buckets: CountBucket[];
-  };
 }
 
 export interface ApplicantInsights {
   totalSubmitted: number;
   uniqueApplicants: number;
-  perApplicantBuckets: CountBucket[];
   repeatApplicantCount: number;
-  newVsReturning: { new: number; returning: number } | null;
-  profileCompleteness: CountBucket[];
-  signupsNeverApplied: { startedDraft: number; neverStarted: number };
 }
 
 export interface PositionInsights {
   zeroApplicationPositions: { positionId: string; title: string }[];
-  timeToFirstApplication: {
-    medianDays: number | null;
-    positions: { positionId: string; title: string; days: number }[];
-  };
   managerLoad: {
     managerId: string;
     name: string;
     submitted: number;
     unresolved: number;
-  }[];
-  reviewerThroughput: {
-    reviewerId: string;
-    name: string;
-    eventCount: number;
-    medianDecisionHours: number | null;
-    decisionN: number;
   }[];
 }
