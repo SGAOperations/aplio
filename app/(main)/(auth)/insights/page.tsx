@@ -12,30 +12,10 @@ import { resolveInsightsRange } from '@/lib/insights';
 import { loadInsightsSearchParams } from '@/lib/search-params';
 
 import {
-  ApplicantsSection,
-  ApplicantsSectionSkeleton,
-} from '@/components/features/insights/applicants-section';
-import {
   AttentionSection,
   AttentionSectionSkeleton,
 } from '@/components/features/insights/attention-section';
-import {
-  FunnelSection,
-  FunnelSectionSkeleton,
-} from '@/components/features/insights/funnel-section';
 import { InsightsRangeToolbar } from '@/components/features/insights/insights-range-toolbar';
-import {
-  PipelineSection,
-  PipelineSectionSkeleton,
-} from '@/components/features/insights/pipeline-section';
-import {
-  PositionsSection,
-  PositionsSectionSkeleton,
-} from '@/components/features/insights/positions-section';
-import {
-  QuestionsSection,
-  QuestionsSectionSkeleton,
-} from '@/components/features/insights/questions-section';
 import {
   ReviewSpeedSection,
   ReviewSpeedSectionSkeleton,
@@ -111,21 +91,6 @@ export default async function InsightsPage({
           </Suspense>
           <Suspense key={rangeKey} fallback={<ReviewSpeedSectionSkeleton />}>
             <ReviewSpeedSection range={range} />
-          </Suspense>
-          <Suspense key={rangeKey} fallback={<PipelineSectionSkeleton />}>
-            <PipelineSection range={range} />
-          </Suspense>
-          <Suspense key={rangeKey} fallback={<FunnelSectionSkeleton />}>
-            <FunnelSection range={range} />
-          </Suspense>
-          <Suspense key={rangeKey} fallback={<QuestionsSectionSkeleton />}>
-            <QuestionsSection range={range} />
-          </Suspense>
-          <Suspense key={rangeKey} fallback={<ApplicantsSectionSkeleton />}>
-            <ApplicantsSection range={range} />
-          </Suspense>
-          <Suspense key={rangeKey} fallback={<PositionsSectionSkeleton />}>
-            <PositionsSection range={range} />
           </Suspense>
         </>
       )}

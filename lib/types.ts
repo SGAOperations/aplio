@@ -697,12 +697,6 @@ export interface AttentionInsights {
   };
 }
 
-export interface PositionCountRow {
-  positionId: string;
-  title: string;
-  count: number;
-}
-
 export interface VolumeInsights {
   n: number;
   series: SeriesPoint[];
@@ -715,46 +709,4 @@ export interface ReviewSpeedInsights {
     awaitingCount: number;
     coverage: InsightsCoverage;
   };
-}
-
-export interface PipelineInsights {
-  n: number;
-  backwardCount: number;
-  decisionFlipCount: number;
-  reviewerEventCount: number;
-}
-
-export interface FunnelInsights {
-  conversion: { starts: number; converted: number; rate: number | null };
-}
-
-export interface ChoiceDistributionQuestion {
-  questionId: string;
-  label: string;
-  n: number;
-  values: {
-    value: string;
-    kind: 'option' | 'other' | 'retired';
-    count: number;
-  }[];
-}
-
-export interface QuestionInsights {
-  choiceDistributions: ChoiceDistributionQuestion[];
-}
-
-export interface ApplicantInsights {
-  totalSubmitted: number;
-  uniqueApplicants: number;
-  repeatApplicantCount: number;
-}
-
-export interface PositionInsights {
-  zeroApplicationPositions: { positionId: string; title: string }[];
-  managerLoad: {
-    managerId: string;
-    name: string;
-    submitted: number;
-    unresolved: number;
-  }[];
 }

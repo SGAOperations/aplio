@@ -1,22 +1,15 @@
 import {
   cleanupFixtures,
   createTestApplication,
-  createTestGlobalQuestion,
   createTestPosition,
-  createTestPositionQuestion,
   createTestUser,
 } from '@/tests/helpers/fixtures';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Application, Position, User } from '@/prisma/client';
 import {
-  getApplicantInsights,
   getAttentionInsights,
-  getFunnelInsights,
   getInsightsHistoryStart,
-  getPipelineInsights,
-  getPositionInsights,
-  getQuestionInsights,
   getReviewSpeedInsights,
   getVolumeInsights,
   hasAnySubmittedApplication,
@@ -56,18 +49,11 @@ let position: Position;
 // coverage, counted in volume.
 let preHistoryApp: Application;
 
-// Case: draft with a misleading submittedAt (must stay null) — excluded
-// from volume/heatmap, counted in funnel starts.
-let draftApp: Application;
-
-// Case: soft-deleted, with real events — excluded everywhere, matrix included.
+// Case: soft-deleted, with real events — excluded everywhere.
 let deletedApp: Application;
 
 // Case: reversed decision — accepted -> reviewing is backward.
 let reversedApp: Application;
-
-// Case: decision flip — accepted -> rejected shares a rank.
-let flipApp: Application;
 
 // Case: resubmission — the decision counted is the one after the *latest* submittedAt.
 let resubmitApp: Application;
@@ -85,9 +71,6 @@ beforeAll(async () => {
     closesAt: new Date('2001-12-31T00:00:00Z'),
   });
 
-  await createTestGlobalQuestion(admin, { required: true });
-  await createTestPositionQuestion(position, admin, { required: true });
-
   const preHistoryApplicant = await createTestUser();
   preHistoryApp = await createTestApplication(preHistoryApplicant, position, {
     status: 'accepted',
@@ -102,14 +85,6 @@ beforeAll(async () => {
       changedById: admin.id,
       createdAt: new Date('2001-02-02T00:00:00Z'),
     },
-  });
-
-  const draftApplicant = await createTestUser();
-  draftApp = await createTestApplication(draftApplicant, position, {
-    status: 'draft',
-    createdAt: new Date('2001-03-01T12:00:00Z'),
-    updatedAt: new Date('2001-03-01T12:00:00Z'),
-    submittedAt: null,
   });
 
   const deletedApplicant = await createTestUser();
@@ -154,31 +129,6 @@ beforeAll(async () => {
         to: 'reviewing',
         changedById: manager.id,
         createdAt: new Date('2001-05-03T00:00:00Z'),
-      },
-    ],
-  });
-
-  const flipApplicant = await createTestUser();
-  flipApp = await createTestApplication(flipApplicant, position, {
-    status: 'rejected',
-    createdAt: new Date('2001-05-10T12:00:00Z'),
-    submittedAt: new Date('2001-05-11T12:00:00Z'),
-  });
-  await prisma.applicationStatusEvent.createMany({
-    data: [
-      {
-        applicationId: flipApp.id,
-        from: 'applied',
-        to: 'accepted',
-        changedById: manager.id,
-        createdAt: new Date('2001-05-12T00:00:00Z'),
-      },
-      {
-        applicationId: flipApp.id,
-        from: 'accepted',
-        to: 'rejected',
-        changedById: manager.id,
-        createdAt: new Date('2001-05-13T00:00:00Z'),
       },
     ],
   });
@@ -253,33 +203,14 @@ describe('hasAnySubmittedApplication', () => {
 
 describe('empty range', () => {
   it('every section returns an empty payload without throwing', async () => {
-    const [
-      volume,
-      reviewSpeed,
-      pipeline,
-      funnel,
-      questions,
-      applicants,
-      positions,
-    ] = await Promise.all([
+    const [volume, reviewSpeed] = await Promise.all([
       getVolumeInsights(EMPTY_RANGE_1990),
       getReviewSpeedInsights(EMPTY_RANGE_1990),
-      getPipelineInsights(EMPTY_RANGE_1990),
-      getFunnelInsights(EMPTY_RANGE_1990),
-      getQuestionInsights(EMPTY_RANGE_1990),
-      getApplicantInsights(EMPTY_RANGE_1990),
-      getPositionInsights(EMPTY_RANGE_1990),
     ]);
 
     expect(volume.n).toBe(0);
     expect(reviewSpeed.timeToDecision.n).toBe(0);
     expect(reviewSpeed.timeToDecision.medianHours).toBeNull();
-    expect(pipeline.n).toBe(0);
-    expect(funnel.conversion).toEqual({ starts: 0, converted: 0, rate: null });
-    expect(questions.choiceDistributions).toEqual([]);
-    expect(applicants.totalSubmitted).toBe(0);
-    expect(applicants.uniqueApplicants).toBe(0);
-    expect(positions.zeroApplicationPositions).toEqual([]);
   });
 });
 
@@ -353,23 +284,6 @@ describe('getReviewSpeedInsights (2001 range)', () => {
   });
 });
 
-describe('getPipelineInsights (2001 range)', () => {
-  it('excludes the soft-deleted application from the event total', async () => {
-    const pipeline = await getPipelineInsights(RANGE_2001);
-    // reversedApp (2 events), flipApp (2), resubmitApp (3, excluding its
-    // draft -> applied event) = 7 on-path events; deletedApp's identical
-    // applied -> accepted event must not add an 8th.
-    expect(pipeline.n).toBe(7);
-    expect(pipeline.reviewerEventCount).toBe(7);
-  });
-
-  it('classifies accepted -> reviewing as backward and accepted -> rejected as a flip', async () => {
-    const pipeline = await getPipelineInsights(RANGE_2001);
-    expect(pipeline.backwardCount).toBeGreaterThan(0);
-    expect(pipeline.decisionFlipCount).toBeGreaterThan(0);
-  });
-});
-
 describe('getVolumeInsights (2001 range)', () => {
   it('excludes the draft (null submittedAt) from the series total', async () => {
     const volume = await getVolumeInsights(RANGE_2001);
@@ -393,103 +307,5 @@ describe('getVolumeInsights (2001 range)', () => {
     expect(boundaryApp.submittedAt?.toISOString()).toBe(
       '2001-03-10T03:30:00.000Z',
     );
-  });
-});
-
-describe('getFunnelInsights (2001 range)', () => {
-  it('counts the draft as a cohort start without counting it as converted', async () => {
-    const funnel = await getFunnelInsights(RANGE_2001);
-    // Cohort (createdAt in 2001, excluding the soft-deleted one): preHistoryApp,
-    // draftApp, reversedApp, flipApp, resubmitApp, boundaryApp — draftApp is
-    // the only one never submitted.
-    expect(funnel.conversion.starts).toBeGreaterThan(0);
-    expect(funnel.conversion.converted).toBeLessThan(funnel.conversion.starts);
-    expect(draftApp.status).toBe('draft');
-  });
-});
-
-describe('getQuestionInsights (choice distribution)', () => {
-  let choiceApplicant: User;
-  let choiceApp: Application;
-
-  beforeAll(async () => {
-    const choiceQuestion = await createTestPositionQuestion(position, admin, {
-      type: 'single_choice',
-      required: false,
-      options: ['Red', 'Blue'],
-      allowOther: true,
-    });
-    choiceApplicant = await createTestUser();
-    choiceApp = await createTestApplication(choiceApplicant, position, {
-      status: 'applied',
-      createdAt: new Date('2001-08-01T00:00:00Z'),
-      submittedAt: new Date('2001-08-01T00:00:00Z'),
-    });
-    await prisma.positionApplicationAnswer.create({
-      data: {
-        applicationId: choiceApp.id,
-        positionQuestionId: choiceQuestion.id,
-        questionLabel: choiceQuestion.label,
-        questionType: 'single_choice',
-        value: ['Green'],
-        createdById: choiceApplicant.id,
-        updatedById: choiceApplicant.id,
-      },
-    });
-  });
-
-  it('classifies a non-option value as "other" on an allowOther question', async () => {
-    const questions = await getQuestionInsights(RANGE_2001);
-    const distribution = questions.choiceDistributions.find((q) =>
-      q.values.some((v) => v.value === 'Green'),
-    );
-    expect(distribution?.values.find((v) => v.value === 'Green')?.kind).toBe(
-      'other',
-    );
-    expect(choiceApp.status).toBe('applied');
-  });
-});
-
-describe('getApplicantInsights (2001 range)', () => {
-  it('counts a single applicant with two submitted applications as a repeat applicant', async () => {
-    const repeatApplicant = await createTestUser();
-    const positionTwo = await createTestPosition(admin, {
-      managers: [manager],
-      status: 'open',
-    });
-    await createTestApplication(repeatApplicant, position, {
-      status: 'applied',
-      createdAt: new Date('2001-09-01T00:00:00Z'),
-      submittedAt: new Date('2001-09-01T00:00:00Z'),
-    });
-    await createTestApplication(repeatApplicant, positionTwo, {
-      status: 'applied',
-      createdAt: new Date('2001-09-02T00:00:00Z'),
-      submittedAt: new Date('2001-09-02T00:00:00Z'),
-    });
-
-    const applicants = await getApplicantInsights(RANGE_2001);
-    expect(applicants.repeatApplicantCount).toBeGreaterThanOrEqual(1);
-  });
-});
-
-describe('getPositionInsights (2001 range)', () => {
-  it('lists a live position with zero submitted applications in range', async () => {
-    const emptyPosition = await createTestPosition(admin, {
-      managers: [manager],
-      status: 'open',
-      opensAt: new Date('2001-02-01T00:00:00Z'),
-    });
-
-    const positions = await getPositionInsights(RANGE_2001);
-    const ids = positions.zeroApplicationPositions.map((p) => p.positionId);
-    expect(ids).toContain(emptyPosition.id);
-    expect(ids).not.toContain(position.id);
-  });
-
-  it('attributes manager load to every manager of the position', async () => {
-    const positions = await getPositionInsights(RANGE_2001);
-    const row = positions.managerLoad.find((m) => m.managerId === manager.id);
-    expect(row?.submitted).toBeGreaterThan(0);
   });
 });

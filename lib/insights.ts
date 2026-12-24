@@ -1,5 +1,3 @@
-import type { $Enums } from '@/prisma/client';
-
 import {
   INSIGHTS_AGING_BUCKET_EDGES_DAYS,
   INSIGHTS_AGING_BUCKET_LABELS,
@@ -7,7 +5,6 @@ import {
   INSIGHTS_DEFAULT_RANGE,
   INSIGHTS_DURATION_BUCKET_EDGES_DAYS,
   INSIGHTS_DURATION_BUCKET_LABELS,
-  getApplicationStatusRank,
 } from '@/lib/constants';
 import {
   orgDayEnd,
@@ -121,20 +118,6 @@ export function mean(values: number[]): number | null {
   return values.reduce((sum, v) => sum + v, 0) / values.length;
 }
 
-/** Nearest-rank percentile (`p` in `[0, 1]`); `null` for an empty input. */
-export function percentile(values: number[], p: number): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const index = Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1);
-  return sorted[Math.max(0, index)] as number;
-}
-
-/** `null` on a zero denominator — the UI shows "—", never `NaN%`. */
-export function percent(n: number, d: number): number | null {
-  if (d === 0) return null;
-  return Math.round((n / d) * 100);
-}
-
 /** Item with the highest `value(item)`, or `null` for an empty array — powers takeaway captions. */
 export function maxByValue<T>(
   items: T[],
@@ -239,31 +222,6 @@ export function fillStackedSeries(
       values: Object.fromEntries(keys.map((k) => [k, values[k] ?? 0])),
     };
   });
-}
-
-/**
- * `backward` (rank drop) / `flip` (accepted<->rejected — equal rank) /
- * `forward` / `offPath` (either side isn't on `APPLICATION_STATUS_PATH`).
- */
-export function classifyTransition(
-  from: $Enums.ApplicationStatus,
-  to: $Enums.ApplicationStatus,
-): 'backward' | 'flip' | 'forward' | 'offPath' {
-  const fromRank = getApplicationStatusRank(from);
-  const toRank = getApplicationStatusRank(to);
-  if (fromRank === null || toRank === null) return 'offPath';
-  if (fromRank === toRank) return 'flip';
-  return toRank < fromRank ? 'backward' : 'forward';
-}
-
-/** A non-option value renders as `other` only when the question allows it; else `retired`. */
-export function classifyChoiceValue(
-  value: string,
-  options: readonly string[],
-  allowOther: boolean,
-): 'option' | 'other' | 'retired' {
-  if (options.includes(value)) return 'option';
-  return allowOther ? 'other' : 'retired';
 }
 
 /** "5 hours" under a day, else "3.2 days" — never both units at once. */

@@ -3,14 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   bucketAgingDays,
   bucketize,
-  classifyChoiceValue,
-  classifyTransition,
   fillSeries,
   formatDuration,
   mean,
   median,
-  percent,
-  percentile,
   resolveInsightsRange,
 } from '@/lib/insights';
 
@@ -35,31 +31,6 @@ describe('mean', () => {
 
   it('returns null for an empty list', () => {
     expect(mean([])).toBeNull();
-  });
-});
-
-describe('percentile', () => {
-  it('returns the exact value for p95 on a 100-value run', () => {
-    const values = Array.from({ length: 100 }, (_, i) => i + 1);
-    expect(percentile(values, 0.95)).toBe(95);
-  });
-
-  it('returns null for an empty list', () => {
-    expect(percentile([], 0.5)).toBeNull();
-  });
-
-  it('returns the single value for a one-element list', () => {
-    expect(percentile([7], 0.95)).toBe(7);
-  });
-});
-
-describe('percent', () => {
-  it('rounds to the nearest integer', () => {
-    expect(percent(1, 3)).toBe(33);
-  });
-
-  it('returns null for a zero denominator', () => {
-    expect(percent(0, 0)).toBeNull();
   });
 });
 
@@ -229,42 +200,6 @@ describe('fillSeries', () => {
       { day: '2026-01-01', count: 1 },
       { day: '2026-01-12', count: 3 },
     ]);
-  });
-});
-
-describe('classifyTransition', () => {
-  it('classifies a forward move', () => {
-    expect(classifyTransition('applied', 'reached_out')).toBe('forward');
-  });
-
-  it('classifies a backward move', () => {
-    expect(classifyTransition('reviewing', 'applied')).toBe('backward');
-  });
-
-  it('classifies an accepted <-> rejected flip in both directions', () => {
-    expect(classifyTransition('accepted', 'rejected')).toBe('flip');
-    expect(classifyTransition('rejected', 'accepted')).toBe('flip');
-  });
-
-  it('classifies anything touching draft or withdrawn as off-path', () => {
-    expect(classifyTransition('draft', 'applied')).toBe('offPath');
-    expect(classifyTransition('applied', 'withdrawn')).toBe('offPath');
-  });
-});
-
-describe('classifyChoiceValue', () => {
-  it('classifies a current option', () => {
-    expect(classifyChoiceValue('Red', ['Red', 'Blue'], true)).toBe('option');
-  });
-
-  it('classifies a non-option as other when allowed', () => {
-    expect(classifyChoiceValue('Green', ['Red', 'Blue'], true)).toBe('other');
-  });
-
-  it('classifies a non-option as retired when Other is not allowed', () => {
-    expect(classifyChoiceValue('Green', ['Red', 'Blue'], false)).toBe(
-      'retired',
-    );
   });
 });
 
