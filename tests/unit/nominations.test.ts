@@ -52,12 +52,6 @@ describe('countNominations', () => {
   });
 
   it('worked example: required=15, 6 accepted community, 3 reviewing community', () => {
-    // communityLimit = floor(15/2) = 7
-    // accepted: 6 community + 4 academic = 10
-    // reviewing: 3 community + 2 academic = 5
-    // acceptedOverLimit = max(0, 6 - 7) = 0
-    // reviewingOverLimit = max(0, min(3, 6+3-7)) = max(0, min(3, 2)) = 2
-    // missing = max(0, 15 - 10) = 5
     const rows = [
       ...Array(6)
         .fill(null)
