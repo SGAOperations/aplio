@@ -44,6 +44,16 @@ Next.js 16 (App Router, React 19) · Prisma 7 · Tailwind CSS 4 · shadcn/ui (Ra
 
 The Neon project caps at **10 branches** and 2 are permanently held (`dev`, `production`), so **~8 PRs can hold a preview database at once**. Every open PR with a preview deployment consumes one slot. Reclamation is automatic (branch auto-delete on merge plus Neon's own sweep), so this is a **concurrency ceiling, not a housekeeping chore** — what exhausts it is too many PRs open at the same time. Exhaustion shows up as a red `Vercel` check on _every_ open PR while `run-prettier-check` / `run-linting-check` / `run-tsc-check` stay green: check the Neon branch count before debugging Prisma. Full operational detail: [`docs/PIPELINE-NOTES.md`](docs/PIPELINE-NOTES.md) → "Preview-database concurrency".
 
+`run-neon-check` only reports that budget, so the pipeline excuses it:
+
+<!-- port-overrides:begin -->
+
+```port-overrides
+checks.run-neon-check = infrastructure  # red at the Neon branch cap; no code change fixes it
+```
+
+<!-- port-overrides:end -->
+
 ## Pre-push checks (always, before pushing)
 
 ```bash
