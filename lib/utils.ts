@@ -443,8 +443,6 @@ export function getPositionDateInfo(
     return { label: 'Opens', date: position.opensAt, emphasis: 'live' };
   if (availability === 'closed_by_date' && position.closesAt)
     return { label: 'Closed', date: position.closesAt, emphasis: 'calm' };
-  // Manually closed: closesAt is the scheduled deadline, not the actual close
-  // time — it may be in the future, so it must not be shown as the close date.
   if (availability === 'unavailable')
     return { label: 'Closed', date: null, emphasis: 'calm' };
 
@@ -516,8 +514,6 @@ export function getDeadlineInfo(
       date: position.closesAt,
       compactCountdown: null,
     };
-  // Manually closed: same reasoning as getPositionDateInfo — closesAt is the
-  // scheduled deadline and must not be presented as the close date.
   if (availability === 'unavailable')
     return {
       tier: 'past',
