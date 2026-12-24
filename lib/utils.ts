@@ -553,9 +553,7 @@ export function getDeadlineInfo(
  * status has changed in that same window — an unresolved application only
  * keeps a position active while it's still being worked.
  *
- * For senate positions the archive clock starts at the later of the
- * application close and the nomination close, and a nomination decision
- * (reviewedAt) counts as activity alongside an ApplicationStatusEvent.
+ * Senate: clock from max(appClose, nomClose); nomination decision (reviewedAt) counts as activity.
  */
 export function isPositionActive(
   position: PositionActivity,
@@ -574,7 +572,7 @@ export function isPositionActive(
   let closedSince: Date;
   if (position.type === 'senate') {
     // Nomination close: nominationsClosesAt, or updatedAt when status is 'closed'
-    // (approximation — no event table; see plan risks/notes).
+    // (approx — no event table).
     const nomClose =
       position.nominationsClosesAt ??
       (position.nominationsStatus === 'closed' ? position.updatedAt : null);

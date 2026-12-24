@@ -97,8 +97,6 @@ describe('@@unique([applicationId, email])', () => {
 
 describe('getNominationCountsByApplication', () => {
   it('returns per-application grouped counts for a position', async () => {
-    // appA already has 2 nominations (alice=academic, bob=academic) from above.
-    // Add one community nomination for appA and one for appB.
     await prisma.nomination.create({
       data: {
         applicationId: appA.id,
@@ -186,7 +184,8 @@ describe('senate archive rule: lastNominationDecisionAt', () => {
     const found = positions.find((p) => p.id === senatePosition.id);
 
     expect(found?.lastNominationDecisionAt?.getTime()).toBe(recentAt.getTime());
-    expect(isPositionActive(found!, now)).toBe(true);
+    if (!found) throw new Error('senate position not found');
+    expect(isPositionActive(found, now)).toBe(true);
   });
 
   it('archives once the nomination decision ages past the window', async () => {
@@ -216,6 +215,7 @@ describe('senate archive rule: lastNominationDecisionAt', () => {
     const positions = await getManagedPositions(manager.id);
     const found = positions.find((p) => p.id === senatePosition.id);
 
-    expect(isPositionActive(found!, now)).toBe(false);
+    if (!found) throw new Error('senate position not found');
+    expect(isPositionActive(found, now)).toBe(false);
   });
 });
