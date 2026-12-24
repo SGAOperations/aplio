@@ -7,6 +7,7 @@ import {
 import type {
   AnswerQuestion,
   ManagedPositionRow,
+  NominationWindow,
   PositionActivity,
 } from '@/lib/types';
 import {
@@ -31,6 +32,7 @@ import {
   getEmailLogOccurredAt,
   getEmailLogTimestamp,
   getFirstName,
+  getNominationAvailability,
   getPaginationBounds,
   getPaginationRange,
   getPositionAvailability,
@@ -519,9 +521,21 @@ describe('isOpenPastCloseDate', () => {
   });
 });
 
+// Shared standard-position defaults for PositionActivity.
+const STANDARD: Pick<
+  PositionActivity,
+  'type' | 'nominationsStatus' | 'nominationsClosesAt' | 'lastNominationDecisionAt'
+> = {
+  type: 'standard',
+  nominationsStatus: 'draft',
+  nominationsClosesAt: null,
+  lastNominationDecisionAt: null,
+};
+
 describe('isPositionActive', () => {
   it('is active when open, regardless of activity', () => {
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'open',
       opensAt: null,
       closesAt: null,
@@ -535,6 +549,7 @@ describe('isPositionActive', () => {
     const closesAt = new Date(NOW);
     closesAt.setDate(closesAt.getDate() - 10);
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -550,6 +565,7 @@ describe('isPositionActive', () => {
     const lastStatusChangeAt = new Date(NOW);
     lastStatusChangeAt.setDate(lastStatusChangeAt.getDate() - 7);
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -569,6 +585,7 @@ describe('isPositionActive', () => {
       lastStatusChangeAt.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 5),
     );
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -582,6 +599,7 @@ describe('isPositionActive', () => {
     const closesAt = new Date(NOW);
     closesAt.setDate(closesAt.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 10));
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -595,6 +613,7 @@ describe('isPositionActive', () => {
     const cutoff = new Date(NOW);
     cutoff.setDate(cutoff.getDate() - MANAGED_POSITIONS_WINDOW_DAYS);
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt: cutoff,
@@ -610,6 +629,7 @@ describe('isPositionActive', () => {
     const cutoff = new Date(NOW);
     cutoff.setDate(cutoff.getDate() - MANAGED_POSITIONS_WINDOW_DAYS);
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -623,6 +643,7 @@ describe('isPositionActive', () => {
     const recentUpdatedAt = new Date(NOW);
     recentUpdatedAt.setDate(recentUpdatedAt.getDate() - 10);
     const activePosition: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt: null,
@@ -636,6 +657,7 @@ describe('isPositionActive', () => {
       staleUpdatedAt.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 10),
     );
     const archivedPosition: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt: null,
@@ -649,6 +671,7 @@ describe('isPositionActive', () => {
     const closesAt = new Date(NOW);
     closesAt.setDate(closesAt.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 10));
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'open',
       opensAt: null,
       closesAt,
@@ -665,6 +688,7 @@ describe('isPositionActive', () => {
     const closesAt = new Date(NOW);
     closesAt.setDate(closesAt.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 10));
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -672,6 +696,174 @@ describe('isPositionActive', () => {
       lastStatusChangeAt: null,
     };
     expect(isPositionActive(position, NOW)).toBe(false);
+  });
+
+  describe('senate', () => {
+    const staleAppClose = new Date(NOW);
+    staleAppClose.setDate(
+      staleAppClose.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 20),
+    );
+
+    it('uses the later of app close and nom close as the archive clock start', () => {
+      const recentNomClose = new Date(NOW);
+      recentNomClose.setDate(recentNomClose.getDate() - 5);
+
+      const position: PositionActivity = {
+        type: 'senate',
+        status: 'closed',
+        opensAt: null,
+        closesAt: staleAppClose,
+        nominationsStatus: 'closed',
+        nominationsClosesAt: recentNomClose,
+        updatedAt: staleAppClose,
+        lastStatusChangeAt: null,
+        lastNominationDecisionAt: null,
+      };
+      expect(isPositionActive(position, NOW)).toBe(true);
+    });
+
+    it('archives when both app close and nom close are stale', () => {
+      const staleNomClose = new Date(NOW);
+      staleNomClose.setDate(
+        staleNomClose.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 10),
+      );
+
+      const position: PositionActivity = {
+        type: 'senate',
+        status: 'closed',
+        opensAt: null,
+        closesAt: staleAppClose,
+        nominationsStatus: 'closed',
+        nominationsClosesAt: staleNomClose,
+        updatedAt: staleAppClose,
+        lastStatusChangeAt: null,
+        lastNominationDecisionAt: null,
+      };
+      expect(isPositionActive(position, NOW)).toBe(false);
+    });
+
+    it('stays active when a recent nomination decision falls inside the window', () => {
+      const recentDecision = new Date(NOW);
+      recentDecision.setDate(recentDecision.getDate() - 7);
+
+      const staleNomClose = new Date(NOW);
+      staleNomClose.setDate(
+        staleNomClose.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 10),
+      );
+
+      const position: PositionActivity = {
+        type: 'senate',
+        status: 'closed',
+        opensAt: null,
+        closesAt: staleAppClose,
+        nominationsStatus: 'closed',
+        nominationsClosesAt: staleNomClose,
+        updatedAt: staleAppClose,
+        lastStatusChangeAt: null,
+        lastNominationDecisionAt: recentDecision,
+      };
+      expect(isPositionActive(position, NOW)).toBe(true);
+    });
+
+    it('standard positions ignore lastNominationDecisionAt', () => {
+      const recentDecision = new Date(NOW);
+      recentDecision.setDate(recentDecision.getDate() - 7);
+
+      const position: PositionActivity = {
+        type: 'standard',
+        status: 'closed',
+        opensAt: null,
+        closesAt: staleAppClose,
+        nominationsStatus: 'draft',
+        nominationsClosesAt: null,
+        updatedAt: staleAppClose,
+        lastStatusChangeAt: null,
+        lastNominationDecisionAt: recentDecision,
+      };
+      expect(isPositionActive(position, NOW)).toBe(false);
+    });
+  });
+});
+
+describe('getNominationAvailability', () => {
+  it('is unavailable for a standard position', () => {
+    const position: NominationWindow = {
+      type: 'standard',
+      status: 'open',
+      nominationsStatus: 'open',
+      nominationsOpensAt: null,
+      nominationsClosesAt: null,
+    };
+    expect(getNominationAvailability(position, NOW)).toBe('unavailable');
+  });
+
+  it('is unavailable when position status is not open', () => {
+    const position: NominationWindow = {
+      type: 'senate',
+      status: 'closed',
+      nominationsStatus: 'open',
+      nominationsOpensAt: null,
+      nominationsClosesAt: null,
+    };
+    expect(getNominationAvailability(position, NOW)).toBe('unavailable');
+  });
+
+  it('is unavailable when nomination window is not open (draft)', () => {
+    const position: NominationWindow = {
+      type: 'senate',
+      status: 'open',
+      nominationsStatus: 'draft',
+      nominationsOpensAt: null,
+      nominationsClosesAt: null,
+    };
+    expect(getNominationAvailability(position, NOW)).toBe('unavailable');
+  });
+
+  it('is accepting when position and nominations are open with no dates', () => {
+    const position: NominationWindow = {
+      type: 'senate',
+      status: 'open',
+      nominationsStatus: 'open',
+      nominationsOpensAt: null,
+      nominationsClosesAt: null,
+    };
+    expect(getNominationAvailability(position, NOW)).toBe('accepting');
+  });
+
+  it('is upcoming when nominationsOpensAt is in the future', () => {
+    const opensAt = new Date(NOW);
+    opensAt.setDate(opensAt.getDate() + 5);
+    const position: NominationWindow = {
+      type: 'senate',
+      status: 'open',
+      nominationsStatus: 'open',
+      nominationsOpensAt: opensAt,
+      nominationsClosesAt: null,
+    };
+    expect(getNominationAvailability(position, NOW)).toBe('upcoming');
+  });
+
+  it('is closed_by_date once now passes nominationsClosesAt', () => {
+    const closesAt = new Date(NOW.getTime() - 1);
+    const position: NominationWindow = {
+      type: 'senate',
+      status: 'open',
+      nominationsStatus: 'open',
+      nominationsOpensAt: null,
+      nominationsClosesAt: closesAt,
+    };
+    expect(getNominationAvailability(position, NOW)).toBe('closed_by_date');
+  });
+
+  it('is unavailable when position is closed even if nominations are open', () => {
+    const position: NominationWindow = {
+      type: 'senate',
+      status: 'closed',
+      nominationsStatus: 'open',
+      nominationsOpensAt: null,
+      nominationsClosesAt: null,
+    };
+    expect(getNominationAvailability(position, NOW)).toBe('unavailable');
   });
 });
 
