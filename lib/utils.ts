@@ -25,6 +25,7 @@ import type {
   ApplicationViewMode,
   DeadlineInfo,
   ManagedPositionRow,
+  NominationWindow,
   PositionActivity,
   PositionAvailability,
   PositionDateInfo,
@@ -372,17 +373,37 @@ export function markdownToPlainText(markdown: string): string {
     .trim();
 }
 
+export function getWindowAvailability(
+  window: PositionWindow,
+  now: Date,
+): PositionAvailability {
+  if (window.status !== 'open') return 'unavailable';
+  if (window.opensAt !== null && now < window.opensAt) return 'upcoming';
+  if (window.closesAt !== null && now > window.closesAt) return 'closed_by_date';
+  return 'accepting';
+}
+
 export function getPositionAvailability(
   position: PositionWindow,
   now: Date = new Date(),
 ): PositionAvailability {
-  if (position.status !== 'open') return 'unavailable';
+  return getWindowAvailability(position, now);
+}
 
-  if (position.opensAt !== null && now < position.opensAt) return 'upcoming';
-  if (position.closesAt !== null && now > position.closesAt)
-    return 'closed_by_date';
-
-  return 'accepting';
+export function getNominationAvailability(
+  position: NominationWindow,
+  now: Date = new Date(),
+): PositionAvailability {
+  if (position.type !== 'senate' || position.status !== 'open')
+    return 'unavailable';
+  return getWindowAvailability(
+    {
+      status: position.nominationsStatus,
+      opensAt: position.nominationsOpensAt,
+      closesAt: position.nominationsClosesAt,
+    },
+    now,
+  );
 }
 
 export function isAcceptingApplications(
@@ -530,6 +551,10 @@ export function getDeadlineInfo(
  * been closed for at least MANAGED_POSITIONS_WINDOW_DAYS AND no application
  * status has changed in that same window — an unresolved application only
  * keeps a position active while it's still being worked.
+ *
+ * For senate positions the archive clock starts at the later of the
+ * application close and the nomination close, and a nomination decision
+ * (reviewedAt) counts as activity alongside an ApplicationStatusEvent.
  */
 export function isPositionActive(
   position: PositionActivity,
@@ -543,12 +568,33 @@ export function isPositionActive(
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - MANAGED_POSITIONS_WINDOW_DAYS);
 
-  const closedSince = position.closesAt ?? position.updatedAt;
+  const appClose = position.closesAt ?? position.updatedAt;
+
+  let closedSince: Date;
+  if (position.type === 'senate') {
+    // Nomination close: nominationsClosesAt, or updatedAt when status is 'closed'
+    // (approximation — no event table; see plan risks/notes).
+    const nomClose =
+      position.nominationsClosesAt ??
+      (position.nominationsStatus === 'closed' ? position.updatedAt : null);
+    closedSince =
+      nomClose !== null && nomClose > appClose ? nomClose : appClose;
+  } else {
+    closedSince = appClose;
+  }
+
   if (closedSince >= cutoff) return true;
 
-  return (
+  if (
     position.lastStatusChangeAt !== null &&
     position.lastStatusChangeAt >= cutoff
+  )
+    return true;
+
+  return (
+    position.type === 'senate' &&
+    position.lastNominationDecisionAt !== null &&
+    position.lastNominationDecisionAt >= cutoff
   );
 }
 

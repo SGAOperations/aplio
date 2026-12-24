@@ -23,6 +23,7 @@ import {
   type PositionDeletionSummary,
   type PositionDetail,
   type PositionForEdit,
+  type PositionSenateFields,
   type PositionStatusActivity,
   type PositionWithQuestions,
   type Reviewer,
@@ -60,6 +61,9 @@ const positionWithQuestionsSelect = {
 // Fragment for isPositionActive; must change together with withPositionActivity below.
 export const positionActivitySelect = {
   updatedAt: true,
+  type: true,
+  nominationsStatus: true,
+  nominationsClosesAt: true,
   applications: {
     where: { deletedAt: null },
     select: {
@@ -69,25 +73,50 @@ export const positionActivitySelect = {
         take: 1,
         select: { createdAt: true },
       },
+      nominations: {
+        where: { reviewedAt: { not: null } },
+        orderBy: { reviewedAt: 'desc' as const },
+        take: 1,
+        select: { reviewedAt: true },
+      },
     },
   },
 };
 
-// Decodes positionActivitySelect's per-application rows into the single
-// timestamp isPositionActive needs. Must change together with the fragment above.
+// Decodes positionActivitySelect's per-application rows into the timestamps
+// isPositionActive needs. Must change together with the fragment above.
 export function withPositionActivity<
-  T extends { applications: { statusEvents: { createdAt: Date }[] }[] },
->(row: T): Omit<T, 'applications'> & { lastStatusChangeAt: Date | null } {
+  T extends {
+    applications: {
+      statusEvents: { createdAt: Date }[];
+      nominations: { reviewedAt: Date | null }[];
+    }[];
+  },
+>(
+  row: T,
+): Omit<T, 'applications'> & {
+  lastStatusChangeAt: Date | null;
+  lastNominationDecisionAt: Date | null;
+} {
   const { applications, ...rest } = row;
-  const timestamps = applications
-    .map((application) => application.statusEvents[0]?.createdAt)
-    .filter((createdAt): createdAt is Date => createdAt !== undefined);
+
+  const statusTimestamps = applications
+    .map((app) => app.statusEvents[0]?.createdAt)
+    .filter((t): t is Date => t !== undefined);
+
+  const nominationTimestamps = applications
+    .map((app) => app.nominations[0]?.reviewedAt)
+    .filter((t): t is Date => t !== null && t !== undefined);
 
   return {
     ...rest,
     lastStatusChangeAt:
-      timestamps.length > 0
-        ? new Date(Math.max(...timestamps.map((t) => t.getTime())))
+      statusTimestamps.length > 0
+        ? new Date(Math.max(...statusTimestamps.map((t) => t.getTime())))
+        : null,
+    lastNominationDecisionAt:
+      nominationTimestamps.length > 0
+        ? new Date(Math.max(...nominationTimestamps.map((t) => t.getTime())))
         : null,
   };
 }
@@ -452,5 +481,20 @@ export async function getRecentPositionDeletions(
     select: { id: true, title: true, deletedAt: true },
     orderBy: [{ deletedAt: 'desc' }, { id: 'desc' }],
     take,
+  });
+}
+
+export async function getPositionSenateFields(
+  positionId: string,
+): Promise<PositionSenateFields | null> {
+  return prisma.position.findFirst({
+    where: { id: positionId, deletedAt: null },
+    select: {
+      type: true,
+      requiredNominations: true,
+      nominationsStatus: true,
+      nominationsOpensAt: true,
+      nominationsClosesAt: true,
+    },
   });
 }
