@@ -43,15 +43,10 @@ export async function getNominationsForApplication(
   });
 }
 
-function buildNominationWhere(
-  positionId: string,
-  filters: NominationFilters,
-) {
+function buildNominationWhere(positionId: string, filters: NominationFilters) {
   return {
     application: { positionId },
-    ...(filters.applicationId
-      ? { applicationId: filters.applicationId }
-      : {}),
+    ...(filters.applicationId ? { applicationId: filters.applicationId } : {}),
     ...(filters.statuses?.length ? { status: { in: filters.statuses } } : {}),
     ...(filters.constituencyType
       ? { constituencyType: filters.constituencyType }
