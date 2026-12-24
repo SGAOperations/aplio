@@ -84,11 +84,3 @@ All tests live under `tests/`, never co-located with the source they cover: `tes
 ## Design Specs
 
 Specs are brainstormed collaboratively, then the final content goes into the **GitHub Issue description** (`gh issue edit`). The Issue is the source of truth — **spec files are never committed to git**.
-
-<!-- port-overrides:begin -->
-
-```port-overrides
-checks.run-neon-check = infrastructure  # Neon branch budget is a capacity ceiling, not a code defect; failing when the budget is exhausted should not gate code reviews
-```
-
-<!-- port-overrides:end -->
