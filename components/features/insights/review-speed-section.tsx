@@ -14,6 +14,10 @@ import {
   InsightSection,
   InsightSectionSkeleton,
 } from '@/components/features/insights/insight-section';
+import {
+  InsightTile,
+  InsightTileSkeleton,
+} from '@/components/features/insights/insight-tile';
 
 function formatCoverage(coverage: InsightsCoverage): string {
   if (!coverage.historyStart) return 'No status history recorded yet.';
@@ -31,15 +35,29 @@ interface ReviewSpeedSectionProps {
 export async function ReviewSpeedSection({ range }: ReviewSpeedSectionProps) {
   const speed = await getReviewSpeedInsights(range);
 
+  const medianLabel =
+    speed.timeToDecision.medianHours !== null
+      ? formatDuration(speed.timeToDecision.medianHours)
+      : '—';
+
   return (
     <InsightSection slug="review-speed" title="Review Speed">
+      <InsightTile
+        label="Awaiting Decision"
+        value={speed.timeToDecision.awaitingCount.toLocaleString()}
+        caption={
+          speed.timeToDecision.medianHours !== null
+            ? `Median ${medianLabel}`
+            : undefined
+        }
+      />
       <InsightCard
         title="Time to Decision"
         description="Time from submission to the first accept or reject."
         meta={formatCoverage(speed.timeToDecision.coverage)}
         takeaway={
           speed.timeToDecision.medianHours !== null
-            ? `Median ${formatDuration(speed.timeToDecision.medianHours)} · ${speed.timeToDecision.awaitingCount} still awaiting a decision.`
+            ? `Median ${medianLabel} · ${speed.timeToDecision.awaitingCount} still awaiting a decision.`
             : undefined
         }
         isEmpty={speed.timeToDecision.n === 0}
@@ -59,6 +77,7 @@ export async function ReviewSpeedSection({ range }: ReviewSpeedSectionProps) {
 export function ReviewSpeedSectionSkeleton() {
   return (
     <InsightSectionSkeleton title="Review Speed">
+      <InsightTileSkeleton />
       <InsightCardSkeleton />
     </InsightSectionSkeleton>
   );

@@ -86,12 +86,14 @@ export default async function InsightsPage({
           <Suspense fallback={<AttentionSectionSkeleton />}>
             <AttentionSection />
           </Suspense>
-          <Suspense key={rangeKey} fallback={<VolumeSectionSkeleton />}>
-            <VolumeSection range={range} />
-          </Suspense>
-          <Suspense key={rangeKey} fallback={<ReviewSpeedSectionSkeleton />}>
-            <ReviewSpeedSection range={range} />
-          </Suspense>
+          <div className="grid gap-6 md:grid-cols-2">
+            <Suspense key={rangeKey} fallback={<VolumeSectionSkeleton />}>
+              <VolumeSection range={range} />
+            </Suspense>
+            <Suspense key={rangeKey} fallback={<ReviewSpeedSectionSkeleton />}>
+              <ReviewSpeedSection range={range} />
+            </Suspense>
+          </div>
         </>
       )}
     </div>

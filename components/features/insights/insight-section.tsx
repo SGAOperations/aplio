@@ -28,7 +28,7 @@ export function InsightSection({
         </h2>
         {note && <p className="text-muted-foreground text-xs">{note}</p>}
       </div>
-      <div className="grid gap-4 md:grid-cols-2">{children}</div>
+      <div className="grid gap-4">{children}</div>
     </section>
   );
 }
@@ -44,7 +44,7 @@ export function InsightSectionSkeleton({
   return (
     <section aria-hidden className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <div className="grid gap-4 md:grid-cols-2">{children}</div>
+      <div className="grid gap-4">{children}</div>
     </section>
   );
 }

@@ -8,6 +8,10 @@ import {
   InsightSection,
   InsightSectionSkeleton,
 } from '@/components/features/insights/insight-section';
+import {
+  InsightTile,
+  InsightTileSkeleton,
+} from '@/components/features/insights/insight-tile';
 import { VolumeTrendCard } from '@/components/features/insights/volume-trend-card';
 
 interface VolumeSectionProps {
@@ -20,6 +24,11 @@ export async function VolumeSection({ range }: VolumeSectionProps) {
 
   return (
     <InsightSection slug="volume" title="Volume">
+      <InsightTile
+        label="Submitted Applications"
+        value={volume.n.toLocaleString()}
+        caption="in selected range"
+      />
       <VolumeTrendCard
         series={volume.series}
         stackedSeries={volume.stackedSeries}
@@ -40,6 +49,7 @@ export async function VolumeSection({ range }: VolumeSectionProps) {
 export function VolumeSectionSkeleton() {
   return (
     <InsightSectionSkeleton title="Volume">
+      <InsightTileSkeleton />
       <InsightCardSkeleton />
     </InsightSectionSkeleton>
   );

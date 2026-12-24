@@ -12,8 +12,10 @@ export default function InsightsLoading() {
       <DataTableToolbarSkeleton fields={['sm:w-52']} />
       <Skeleton className="h-5 w-64" />
       <AttentionSectionSkeleton />
-      <VolumeSectionSkeleton />
-      <ReviewSpeedSectionSkeleton />
+      <div className="grid gap-6 md:grid-cols-2">
+        <VolumeSectionSkeleton />
+        <ReviewSpeedSectionSkeleton />
+      </div>
     </div>
   );
 }
