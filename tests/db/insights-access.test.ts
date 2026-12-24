@@ -9,9 +9,7 @@ import type { User } from '@/prisma/client';
 const PAGE_PATH = join('app', '(main)', '(auth)', 'insights', 'page.tsx');
 
 describe('/insights admin gate', () => {
-  // Recharts is a client-leaf dependency of this page's transitive imports;
-  // if importing it under vitest's node environment throws (no DOM), fall
-  // back to a source check that the guard runs before any data fetch.
+  // Recharts uses DOM — import fails under node, so fall back to readFileSync.
   it('calls requireAdminOr404 before anything else', () => {
     const source = readFileSync(join(process.cwd(), PAGE_PATH), 'utf-8');
     const guardIndex = source.indexOf('requireAdminOr404()');

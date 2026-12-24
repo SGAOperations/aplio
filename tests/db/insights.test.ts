@@ -19,9 +19,7 @@ import { orgDayEnd, orgDayStart } from '@/lib/dates';
 import { prisma } from '@/lib/prisma';
 import type { InsightsRange } from '@/lib/types';
 
-// Isolated in 2001 so these never overlap real dev/seed data — see plan's
-// testing section. historyStart resolves to the earliest *real* event
-// created below, so every "covered" assertion is relative to that.
+// 2001 is isolated from dev/seed data; historyStart resolves to the earliest real event created below.
 const RANGE_2001: InsightsRange = {
   preset: 'custom',
   start: new Date('2001-01-01T00:00:00Z'),
@@ -44,9 +42,7 @@ let admin: User;
 let manager: User;
 let position: Position;
 
-// Case: pre-history — submitted before the first real event, only a
-// synthetic `from: null` backfill row. Excluded from decision/matrix
-// coverage, counted in volume.
+// Case: pre-history — from: null only; excluded from coverage, counted in volume.
 let preHistoryApp: Application;
 
 // Case: soft-deleted, with real events — excluded everywhere.
@@ -172,9 +168,7 @@ beforeAll(async () => {
     ],
   });
 
-  // America/New_York was on standard time (EST, UTC-5) on this date in
-  // 2001 (DST began the first Sunday in April back then) — local
-  // 2001-03-09 22:30, a Friday, the 21:00 block.
+  // America/New_York EST (UTC-5) on this date — local 2001-03-09 22:30, the 21:00 block.
   const boundaryApplicant = await createTestUser();
   boundaryApp = await createTestApplication(boundaryApplicant, position, {
     status: 'applied',
@@ -241,11 +235,7 @@ describe('getAttentionInsights (not range-bound)', () => {
   it('counts untouched submitted applications and excludes soft-deleted ones', async () => {
     const attention = await getAttentionInsights();
     expect(attention.untouched.count).toBeGreaterThan(0);
-    // Aging queue population (status in the unresolved four, submitted,
-    // not soft-deleted): reversedApp (reviewing), boundaryApp (applied),
-    // untouchedApp (applied). softDeletedUntouchedApp would also qualify by
-    // status/submittedAt alone, so its absence here specifically exercises
-    // the deletedAt filter, not just the ranking cutoff.
+    // softDeletedUntouchedApp is excluded; absence here exercises the deletedAt filter.
     expect(attention.agingQueue.n).toBe(3);
     const oldestIds = attention.agingQueue.oldest.map((r) => r.applicationId);
     expect(oldestIds).not.toContain(softDeletedUntouchedApp.id);
@@ -267,9 +257,7 @@ describe('getReviewSpeedInsights (2001 range)', () => {
   });
 
   it('uses the decision after the latest submittedAt for a resubmitted application', async () => {
-    // Isolated to resubmitApp's own submittedAt (2001-06-10): the earlier
-    // 2001-06-02 reject predates it and must not be picked up, so the only
-    // possible sample is the 2001-06-12 accept — exactly 48 hours later.
+    // 2001-06-02 reject predates resubmitApp's submittedAt, so only the 2001-06-12 accept (48h) is in range.
     const juneRange: InsightsRange = {
       ...RANGE_2001,
       start: new Date('2001-06-05T00:00:00Z'),
