@@ -27,7 +27,7 @@ export function InsightSection({
       aria-labelledby={headingId}
       className={cn(
         'flex scroll-mt-6 flex-col gap-4',
-        subgrid && 'md:row-span-3 md:grid md:grid-rows-subgrid md:gap-0',
+        subgrid && 'md:row-span-3 md:grid md:grid-rows-subgrid md:gap-y-6',
       )}
     >
       <div>
@@ -58,7 +58,7 @@ export function InsightSectionSkeleton({
       aria-hidden
       className={cn(
         'flex flex-col gap-4',
-        subgrid && 'md:row-span-3 md:grid md:grid-rows-subgrid md:gap-0',
+        subgrid && 'md:row-span-3 md:grid md:grid-rows-subgrid md:gap-y-6',
       )}
     >
       <h2 className="text-lg font-semibold">{title}</h2>
