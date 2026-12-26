@@ -73,7 +73,8 @@ export type PositionQuestionForEdit = Prisma.PositionQuestionGetPayload<{
 
 // Server-only — updatedAt/lastStatusChangeAt feed isPositionActive and never
 // cross to a client. `questions` is the mapped PositionQuestionForEdit shape,
-// not a raw select; lastStatusChangeAt comes from withPositionActivity, not a select.
+// not a raw select; lastStatusChangeAt/lastNominationDecisionAt come from
+// withPositionActivity, not a select.
 export type PositionForEdit = Prisma.PositionGetPayload<{
   select: {
     id: true;
@@ -83,11 +84,15 @@ export type PositionForEdit = Prisma.PositionGetPayload<{
     opensAt: true;
     closesAt: true;
     updatedAt: true;
+    type: true;
+    nominationsStatus: true;
+    nominationsClosesAt: true;
     managers: { select: { id: true; name: true; email: true } };
   };
 }> & {
   questions: PositionQuestionForEdit[];
   lastStatusChangeAt: Date | null;
+  lastNominationDecisionAt: Date | null;
   hasApplications: boolean;
 };
 
@@ -219,12 +224,67 @@ export type ManagedPositionRow = PositionWindow & {
 // (not just status/closesAt) because isPositionActive delegates its "is this position
 // actually closed" check to getPositionAvailability, which also needs opensAt — a
 // status:'open' position past its closesAt is closed_by_date even though the status
-// column never flips to 'closed'. lastStatusChangeAt is produced only by
-// withPositionActivity decoding prisma/data/positions.ts's positionActivitySelect
-// fragment; any other source silently produces a wrong active/archived answer.
+// column never flips to 'closed'. lastStatusChangeAt/lastNominationDecisionAt are
+// produced only by withPositionActivity decoding positionActivitySelect; any other
+// source silently produces a wrong active/archived answer.
 export type PositionActivity = PositionWindow & {
   updatedAt: Date;
   lastStatusChangeAt: Date | null;
+  lastNominationDecisionAt: Date | null;
+  type: $Enums.PositionType;
+  nominationsStatus: PositionStatus;
+  nominationsClosesAt: Date | null;
+};
+
+// Structural input for getNominationAvailability (lib/utils.ts).
+export type NominationWindow = {
+  type: $Enums.PositionType;
+  status: PositionStatus;
+  nominationsStatus: PositionStatus;
+  nominationsOpensAt: Date | null;
+  nominationsClosesAt: Date | null;
+};
+
+// Input bucket for the count helper (lib/nominations.ts).
+export type NominationCountRow = {
+  status: $Enums.NominationStatus;
+  constituencyType: $Enums.ConstituencyType;
+  count: number;
+};
+
+// Output of the count helper.
+export type NominationCounts = {
+  accepted: number;
+  reviewing: number;
+  rejected: number;
+  missing: number;
+  communityLimit: number;
+  // Candidates and managers both see this.
+  reviewingOverLimit: number;
+  // Managers only.
+  acceptedOverLimit: number;
+};
+
+// Nomination row for the position-level review list — returned by getNominationsForPosition.
+// Includes the applicant identity so a reviewer can link back.
+export type NominationForPosition = Prisma.NominationGetPayload<{
+  include: {
+    application: {
+      include: { user: { select: { id: true; name: true; email: true } } };
+    };
+  };
+}>;
+
+// Row returned by getNominationCountsByApplication — one per applicationId/status/constituencyType bucket.
+export type NominationGroupedCount = NominationCountRow & {
+  applicationId: string;
+};
+
+// Filters for getNominationsForPosition.
+export type NominationFilters = {
+  applicationId?: string;
+  statuses?: $Enums.NominationStatus[];
+  constituencyType?: $Enums.ConstituencyType;
 };
 
 // Manager-facing position row: adds the fields isPositionActive needs to partition

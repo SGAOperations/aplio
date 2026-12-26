@@ -59,6 +59,22 @@ enum EmailTemplateKey {
   manager_weekly_digest
 }
 
+enum PositionType {
+  standard
+  senate
+}
+
+enum NominationStatus {
+  reviewing
+  accepted
+  rejected
+}
+
+enum ConstituencyType {
+  academic
+  community
+}
+
 model User {
   id            String    @id @default(uuid(7))
   sgauthUserId  String?   @unique
@@ -113,21 +129,28 @@ model User {
   deletedPositionAppAnswers PositionApplicationAnswer[] @relation("PositionApplicationAnswerDeletedBy")
   applicationStatusEvents   ApplicationStatusEvent[]    @relation("ApplicationStatusEventChangedBy")
   positionStatusEvents      PositionStatusEvent[]       @relation("PositionStatusEventChangedBy")
+  nominations               Nomination[]                @relation("NominationUser")
+  reviewedNominations       Nomination[]                @relation("NominationReviewedBy")
 }
 
 model Position {
-  id          String         @id @default(uuid(7))
-  title       String
-  description String
-  status      PositionStatus @default(draft)
-  opensAt     DateTime?
-  closesAt    DateTime?
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  deletedAt   DateTime?
-  createdById String
-  updatedById String
-  deletedById String?
+  id                  String         @id @default(uuid(7))
+  title               String
+  description         String
+  status              PositionStatus @default(draft)
+  opensAt             DateTime?
+  closesAt            DateTime?
+  type                PositionType   @default(standard)
+  requiredNominations Int?
+  nominationsStatus   PositionStatus @default(draft)
+  nominationsOpensAt  DateTime?
+  nominationsClosesAt DateTime?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  deletedAt           DateTime?
+  createdById         String
+  updatedById         String
+  deletedById         String?
 
   createdBy User  @relation("PositionCreatedBy", fields: [createdById], references: [id])
   updatedBy User  @relation("PositionUpdatedBy", fields: [updatedById], references: [id])
@@ -235,6 +258,7 @@ model Application {
   positionAnswers PositionApplicationAnswer[]
   emailLogs       EmailLog[]
   statusEvents    ApplicationStatusEvent[]
+  nominations     Nomination[]
 
   @@unique([userId, positionId])
 }
@@ -314,6 +338,30 @@ model PositionApplicationAnswer {
   positionQuestion PositionQuestion @relation(fields: [positionQuestionId], references: [id])
 
   @@unique([applicationId, positionQuestionId])
+}
+
+model Nomination {
+  id               String           @id @default(uuid(7))
+  applicationId    String
+  fullName         String
+  email            String
+  college          String
+  major            String
+  constituencyType ConstituencyType
+  constituency     String?
+  status           NominationStatus @default(reviewing)
+  userId           String?
+  reviewedAt       DateTime?
+  reviewedById     String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id])
+  user        User?        @relation("NominationUser", fields: [userId], references: [id])
+  reviewedBy  User?        @relation("NominationReviewedBy", fields: [reviewedById], references: [id])
+
+  @@unique([applicationId, email])
+  @@index([applicationId, status])
 }
 
 // Better Auth owns the three models below; ids come from the DB (generateId: false).

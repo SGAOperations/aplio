@@ -60,6 +60,9 @@ const positionWithQuestionsSelect = {
 // Fragment for isPositionActive; must change together with withPositionActivity below.
 export const positionActivitySelect = {
   updatedAt: true,
+  type: true,
+  nominationsStatus: true,
+  nominationsClosesAt: true,
   applications: {
     where: { deletedAt: null },
     select: {
@@ -69,27 +72,47 @@ export const positionActivitySelect = {
         take: 1,
         select: { createdAt: true },
       },
+      nominations: {
+        where: { reviewedAt: { not: null } },
+        orderBy: { reviewedAt: 'desc' as const },
+        take: 1,
+        select: { reviewedAt: true },
+      },
     },
   },
 };
 
-// Decodes positionActivitySelect's per-application rows into the single
-// timestamp isPositionActive needs. Must change together with the fragment above.
+// Decodes positionActivitySelect's per-application rows into the timestamps
+// isPositionActive needs. Must change together with the fragment above.
 export function withPositionActivity<
-  T extends { applications: { statusEvents: { createdAt: Date }[] }[] },
->(row: T): Omit<T, 'applications'> & { lastStatusChangeAt: Date | null } {
+  T extends {
+    applications: {
+      statusEvents: { createdAt: Date }[];
+      nominations: { reviewedAt: Date | null }[];
+    }[];
+  },
+>(
+  row: T,
+): Omit<T, 'applications'> & {
+  lastStatusChangeAt: Date | null;
+  lastNominationDecisionAt: Date | null;
+} {
   const { applications, ...rest } = row;
-  const timestamps = applications
-    .map((application) => application.statusEvents[0]?.createdAt)
-    .filter((createdAt): createdAt is Date => createdAt !== undefined);
 
   return {
     ...rest,
-    lastStatusChangeAt:
-      timestamps.length > 0
-        ? new Date(Math.max(...timestamps.map((t) => t.getTime())))
-        : null,
+    lastStatusChangeAt: latestDate(
+      applications.map((app) => app.statusEvents[0]?.createdAt),
+    ),
+    lastNominationDecisionAt: latestDate(
+      applications.map((app) => app.nominations[0]?.reviewedAt),
+    ),
   };
+}
+
+function latestDate(dates: (Date | null | undefined)[]): Date | null {
+  const times = dates.flatMap((date) => (date ? [date.getTime()] : []));
+  return times.length > 0 ? new Date(Math.max(...times)) : null;
 }
 
 // Filtered post-fetch so isAcceptingApplications stays the single source of truth.
