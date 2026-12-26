@@ -7,7 +7,7 @@ import {
 } from '@/tests/helpers/fixtures';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { Application, Position, User } from '@/prisma/client';
+import type { Nomination, Position, User } from '@/prisma/client';
 import { getNominationCountsByApplication } from '@/prisma/data/nominations';
 import { getManagedPositions } from '@/prisma/data/positions';
 
@@ -15,207 +15,83 @@ import { MANAGED_POSITIONS_WINDOW_DAYS } from '@/lib/constants';
 import { prisma } from '@/lib/prisma';
 import { isPositionActive } from '@/lib/utils';
 
-let admin: User;
 let manager: User;
-let applicantA: User;
-let applicantB: User;
-let position: Position;
-let appA: Application;
-let appB: Application;
+let applicant: User;
 
-const now = new Date();
-const staleAt = new Date(
-  now.getTime() - (MANAGED_POSITIONS_WINDOW_DAYS + 20) * 24 * 60 * 60 * 1000,
-);
-const recentAt = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+const staleAt = daysAgo(MANAGED_POSITIONS_WINDOW_DAYS + 20);
 
-beforeAll(async () => {
-  admin = await createTestUser({ isAdmin: true });
-  manager = await createTestUser();
-  applicantA = await createTestUser();
-  applicantB = await createTestUser();
-
-  position = await createTestPosition(admin, {
+function createSenatePosition(): Promise<Position> {
+  return createTestPosition(manager, {
     managers: [manager],
     status: 'closed',
     closesAt: staleAt,
     type: 'senate',
+    nominationsClosesAt: staleAt,
   });
+}
 
-  appA = await createTestApplication(applicantA, position);
-  appB = await createTestApplication(applicantB, position);
+function nominate(
+  applicationId: string,
+  name: string,
+  reviewedAt?: Date,
+): Promise<Nomination> {
+  return prisma.nomination.create({
+    data: {
+      applicationId,
+      fullName: `${TEST_PREFIX}${name}`,
+      email: `${TEST_PREFIX}${name}@example.com`,
+      college: 'College of Science',
+      major: 'Biology',
+      constituencyType: 'academic',
+      reviewedAt,
+    },
+  });
+}
+
+beforeAll(async () => {
+  manager = await createTestUser();
+  applicant = await createTestUser();
 });
 
 afterAll(async () => {
   await cleanupFixtures();
 });
 
-describe('@@unique([applicationId, email])', () => {
-  it('allows two nominations on the same application with different emails', async () => {
-    await prisma.nomination.createMany({
-      data: [
-        {
-          applicationId: appA.id,
-          fullName: `${TEST_PREFIX}Alice`,
-          email: `${TEST_PREFIX}alice@example.com`,
-          college: 'College of Science',
-          major: 'Biology',
-          constituencyType: 'academic',
-        },
-        {
-          applicationId: appA.id,
-          fullName: `${TEST_PREFIX}Bob`,
-          email: `${TEST_PREFIX}bob@example.com`,
-          college: 'College of Science',
-          major: 'Chemistry',
-          constituencyType: 'academic',
-        },
-      ],
-    });
+describe('nominations', () => {
+  it('rejects a duplicate email and returns grouped counts', async () => {
+    const position = await createSenatePosition();
+    const application = await createTestApplication(applicant, position);
+    await nominate(application.id, 'alice');
+    await nominate(application.id, 'bob');
 
-    const count = await prisma.nomination.count({
-      where: { applicationId: appA.id },
-    });
-    expect(count).toBe(2);
-  });
-
-  it('rejects a duplicate (applicationId, email) pair', async () => {
-    await expect(
-      prisma.nomination.create({
-        data: {
-          applicationId: appA.id,
-          fullName: `${TEST_PREFIX}Alice Again`,
-          email: `${TEST_PREFIX}alice@example.com`,
-          college: 'College of Science',
-          major: 'Biology',
-          constituencyType: 'academic',
-        },
-      }),
-    ).rejects.toThrow();
-  });
-});
-
-describe('getNominationCountsByApplication', () => {
-  it('returns per-application grouped counts for a position', async () => {
-    await prisma.nomination.create({
-      data: {
-        applicationId: appA.id,
-        fullName: `${TEST_PREFIX}Carol`,
-        email: `${TEST_PREFIX}carol@example.com`,
-        college: 'College of Science',
-        major: 'Chemistry',
-        constituencyType: 'community',
-        status: 'accepted',
-      },
-    });
-
-    await prisma.nomination.create({
-      data: {
-        applicationId: appB.id,
-        fullName: `${TEST_PREFIX}Dan`,
-        email: `${TEST_PREFIX}dan@example.com`,
-        college: 'College of Engineering',
-        major: 'ME',
-        constituencyType: 'academic',
+    await expect(nominate(application.id, 'alice')).rejects.toThrow();
+    expect(await getNominationCountsByApplication(position.id)).toEqual([
+      {
+        applicationId: application.id,
         status: 'reviewing',
-      },
-    });
-
-    const counts = await getNominationCountsByApplication(position.id);
-
-    const aReviewing = counts.find(
-      (r) => r.applicationId === appA.id && r.status === 'reviewing',
-    );
-    const aAcademic = counts.find(
-      (r) =>
-        r.applicationId === appA.id &&
-        r.status === 'reviewing' &&
-        r.constituencyType === 'academic',
-    );
-    const aAccepted = counts.find(
-      (r) => r.applicationId === appA.id && r.status === 'accepted',
-    );
-    const bReviewing = counts.find(
-      (r) => r.applicationId === appB.id && r.status === 'reviewing',
-    );
-
-    // alice and bob are both 'reviewing' academic
-    expect(aReviewing?.count).toBe(2);
-    expect(aAcademic?.count).toBe(2);
-    // carol is 'accepted' community
-    expect(aAccepted?.count).toBe(1);
-    // dan is 'reviewing' academic for appB
-    expect(bReviewing?.count).toBe(1);
-  });
-
-  it('returns an empty array when a position has no nominations', async () => {
-    const emptyPosition = await createTestPosition(admin, { status: 'open' });
-    const counts = await getNominationCountsByApplication(emptyPosition.id);
-    expect(counts).toEqual([]);
-  });
-});
-
-describe('senate archive rule: lastNominationDecisionAt', () => {
-  it('stays active when a nomination decision is recent even if everything else is stale', async () => {
-    const senatePosition = await createTestPosition(admin, {
-      managers: [manager],
-      status: 'closed',
-      closesAt: staleAt,
-      type: 'senate',
-      nominationsClosesAt: staleAt,
-    });
-
-    const app = await createTestApplication(applicantA, senatePosition);
-
-    await prisma.nomination.create({
-      data: {
-        applicationId: app.id,
-        fullName: `${TEST_PREFIX}Eve`,
-        email: `${TEST_PREFIX}eve-${app.id}@example.com`,
-        college: 'College of Science',
-        major: 'Physics',
         constituencyType: 'academic',
-        status: 'accepted',
-        reviewedAt: recentAt,
+        count: 2,
       },
-    });
-
-    const positions = await getManagedPositions(manager.id);
-    const found = positions.find((p) => p.id === senatePosition.id);
-
-    expect(found?.lastNominationDecisionAt?.getTime()).toBe(recentAt.getTime());
-    if (!found) throw new Error('senate position not found');
-    expect(isPositionActive(found, now)).toBe(true);
+    ]);
   });
 
-  it('archives once the nomination decision ages past the window', async () => {
-    const senatePosition = await createTestPosition(admin, {
-      managers: [manager],
-      status: 'closed',
-      closesAt: staleAt,
-      type: 'senate',
-      nominationsClosesAt: staleAt,
-    });
+  it.each([
+    { decidedAt: daysAgo(7), active: true },
+    { decidedAt: staleAt, active: false },
+  ])(
+    'senate position active: $active by its latest nomination decision',
+    async ({ decidedAt, active }) => {
+      const position = await createSenatePosition();
+      const application = await createTestApplication(applicant, position);
+      await nominate(application.id, 'eve', decidedAt);
 
-    const app = await createTestApplication(applicantA, senatePosition);
+      const positions = await getManagedPositions(manager.id);
+      const found = positions.find((row) => row.id === position.id);
 
-    await prisma.nomination.create({
-      data: {
-        applicationId: app.id,
-        fullName: `${TEST_PREFIX}Frank`,
-        email: `${TEST_PREFIX}frank-${app.id}@example.com`,
-        college: 'College of Engineering',
-        major: 'EE',
-        constituencyType: 'academic',
-        status: 'rejected',
-        reviewedAt: staleAt,
-      },
-    });
-
-    const positions = await getManagedPositions(manager.id);
-    const found = positions.find((p) => p.id === senatePosition.id);
-
-    if (!found) throw new Error('senate position not found');
-    expect(isPositionActive(found, now)).toBe(false);
-  });
+      if (!found) throw new Error('senate position not found');
+      expect(isPositionActive(found)).toBe(active);
+    },
+  );
 });

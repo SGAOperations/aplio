@@ -1,44 +1,20 @@
 import 'server-only';
 
+import type { Nomination } from '@/prisma/client';
+
 import { APPLICATIONS_PAGE_SIZE } from '@/lib/constants';
 import { prisma } from '@/lib/prisma';
 import type {
   NominationFilters,
-  NominationForApplication,
   NominationForPosition,
   NominationGroupedCount,
 } from '@/lib/types';
 
-const nominationForApplicationSelect = {
-  id: true,
-  fullName: true,
-  email: true,
-  college: true,
-  major: true,
-  constituencyType: true,
-  constituency: true,
-  status: true,
-  reviewedAt: true,
-  createdAt: true,
-} as const;
-
-const nominationForPositionSelect = {
-  ...nominationForApplicationSelect,
-  application: {
-    select: {
-      id: true,
-      applicantName: true,
-      user: { select: { id: true, name: true, email: true } },
-    },
-  },
-} as const;
-
 export async function getNominationsForApplication(
   applicationId: string,
-): Promise<NominationForApplication[]> {
+): Promise<Nomination[]> {
   return prisma.nomination.findMany({
     where: { applicationId },
-    select: nominationForApplicationSelect,
     orderBy: { createdAt: 'asc' },
   });
 }
@@ -46,11 +22,9 @@ export async function getNominationsForApplication(
 function buildNominationWhere(positionId: string, filters: NominationFilters) {
   return {
     application: { positionId },
-    ...(filters.applicationId ? { applicationId: filters.applicationId } : {}),
-    ...(filters.statuses?.length ? { status: { in: filters.statuses } } : {}),
-    ...(filters.constituencyType
-      ? { constituencyType: filters.constituencyType }
-      : {}),
+    applicationId: filters.applicationId,
+    status: filters.statuses?.length ? { in: filters.statuses } : undefined,
+    constituencyType: filters.constituencyType,
   };
 }
 
@@ -61,7 +35,11 @@ export async function getNominationsForPosition(
 ): Promise<NominationForPosition[]> {
   return prisma.nomination.findMany({
     where: buildNominationWhere(positionId, filters),
-    select: nominationForPositionSelect,
+    include: {
+      application: {
+        include: { user: { select: { id: true, name: true, email: true } } },
+      },
+    },
     orderBy: { createdAt: 'asc' },
     take: APPLICATIONS_PAGE_SIZE,
     skip: (page - 1) * APPLICATIONS_PAGE_SIZE,
@@ -87,10 +65,5 @@ export async function getNominationCountsByApplication(
     _count: { id: true },
   });
 
-  return rows.map((row) => ({
-    applicationId: row.applicationId,
-    status: row.status,
-    constituencyType: row.constituencyType,
-    count: row._count.id,
-  }));
+  return rows.map(({ _count, ...row }) => ({ ...row, count: _count.id }));
 }
