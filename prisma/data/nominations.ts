@@ -14,14 +14,14 @@ export async function getNominationsForApplication(
   applicationId: string,
 ): Promise<Nomination[]> {
   return prisma.nomination.findMany({
-    where: { applicationId },
+    where: { applicationId, application: { deletedAt: null } },
     orderBy: { createdAt: 'asc' },
   });
 }
 
 function buildNominationWhere(positionId: string, filters: NominationFilters) {
   return {
-    application: { positionId },
+    application: { positionId, deletedAt: null },
     applicationId: filters.applicationId,
     status: filters.statuses?.length ? { in: filters.statuses } : undefined,
     constituencyType: filters.constituencyType,
@@ -40,7 +40,7 @@ export async function getNominationsForPosition(
         include: { user: { select: { id: true, name: true, email: true } } },
       },
     },
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     take: APPLICATIONS_PAGE_SIZE,
     skip: (page - 1) * APPLICATIONS_PAGE_SIZE,
   });
@@ -61,7 +61,7 @@ export async function getNominationCountsByApplication(
 ): Promise<NominationGroupedCount[]> {
   const rows = await prisma.nomination.groupBy({
     by: ['applicationId', 'status', 'constituencyType'],
-    where: { application: { positionId } },
+    where: { application: { positionId, deletedAt: null } },
     _count: { id: true },
   });
 

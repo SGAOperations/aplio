@@ -726,6 +726,21 @@ describe('isPositionActive', () => {
     };
     expect(isPositionActive(position, NOW)).toBe(active);
   });
+
+  it('keeps a senate position with open-ended nominations active', () => {
+    const longAgo = new Date(0);
+    const position: PositionActivity = {
+      ...STANDARD,
+      type: 'senate',
+      status: 'open',
+      opensAt: null,
+      closesAt: longAgo,
+      updatedAt: longAgo,
+      lastStatusChangeAt: null,
+      nominationsStatus: 'open',
+    };
+    expect(isPositionActive(position, NOW)).toBe(true);
+  });
 });
 
 describe('getNominationAvailability', () => {

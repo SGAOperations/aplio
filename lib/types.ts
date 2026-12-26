@@ -245,10 +245,11 @@ export type NominationWindow = {
   nominationsClosesAt: Date | null;
 };
 
-// Input row shape for the count helper (lib/nominations.ts).
+// Input bucket for the count helper (lib/nominations.ts).
 export type NominationCountRow = {
   status: $Enums.NominationStatus;
   constituencyType: $Enums.ConstituencyType;
+  count: number;
 };
 
 // Output of the count helper.
@@ -275,11 +276,8 @@ export type NominationForPosition = Prisma.NominationGetPayload<{
 }>;
 
 // Row returned by getNominationCountsByApplication — one per applicationId/status/constituencyType bucket.
-export type NominationGroupedCount = {
+export type NominationGroupedCount = NominationCountRow & {
   applicationId: string;
-  status: $Enums.NominationStatus;
-  constituencyType: $Enums.ConstituencyType;
-  count: number;
 };
 
 // Filters for getNominationsForPosition.
