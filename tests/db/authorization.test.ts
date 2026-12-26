@@ -670,6 +670,40 @@ describe('getApplicationStatusCounts / getRecentApplications position scope vs r
     expect(countsAsManagerA.draft).toBeGreaterThan(0);
     expect(countsAsManagerA.withdrawn).toBeGreaterThan(0);
   });
+
+  it('excludes drafts on closed/past-deadline positions from the Draft count', async () => {
+    const manager = await createTestUser();
+    const openPosition = await createTestPosition(admin, {
+      managers: [manager],
+      status: 'open',
+    });
+    const closedPosition = await createTestPosition(admin, {
+      managers: [manager],
+      status: 'closed',
+    });
+    const past = new Date(Date.now() - 60 * 60 * 1000);
+    const pastDeadlinePosition = await createTestPosition(admin, {
+      managers: [manager],
+      status: 'open',
+      closesAt: past,
+    });
+
+    const applicant1 = await createTestUser();
+    await createTestApplication(applicant1, openPosition, { status: 'draft' });
+    const applicant2 = await createTestUser();
+    await createTestApplication(applicant2, closedPosition, {
+      status: 'draft',
+    });
+    const applicant3 = await createTestUser();
+    await createTestApplication(applicant3, pastDeadlinePosition, {
+      status: 'draft',
+    });
+
+    const now = new Date();
+    const counts = await getApplicationStatusCounts(manager, now);
+    // Only the draft on the open/accepting position counts
+    expect(counts.draft).toBe(1);
+  });
 });
 
 describe('createOrUpdateApplicationAnswer', () => {

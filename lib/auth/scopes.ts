@@ -36,6 +36,19 @@ export function buildPositionHistoryWhere(
   return user.isAdmin ? base : { ...base, managers: { some: { id: user.id } } };
 }
 
+// DB twin of isAcceptingApplications: open + opensAt <= now + closesAt >= now.
+export function buildAcceptingPositionWhere(
+  now: Date,
+): Prisma.PositionWhereInput {
+  return {
+    status: 'open',
+    AND: [
+      { OR: [{ opensAt: null }, { opensAt: { lte: now } }] },
+      { OR: [{ closesAt: null }, { closesAt: { gte: now } }] },
+    ],
+  };
+}
+
 // `status` omitted so a caller's own filter can't overwrite the position scoping.
 export function buildApplicationScopeWhere(
   user: Reviewer,
