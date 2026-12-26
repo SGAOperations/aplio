@@ -33,11 +33,15 @@ function textContentOf(element: unknown): string {
   function collect(node: unknown): string {
     if (typeof node === 'string' || typeof node === 'number')
       return String(node);
-    const el = node as { props?: { children?: unknown } } | null;
+    const el = node as { props?: { children?: unknown; date?: Date } } | null;
     if (!el?.props) return '';
-    const children = el.props.children;
-    if (Array.isArray(children)) return children.map(collect).join('');
-    return collect(children);
+    const { children, date } = el.props;
+    return (
+      (date?.toISOString() ?? '') +
+      (Array.isArray(children)
+        ? children.map(collect).join('')
+        : collect(children))
+    );
   }
   return collect(element);
 }
@@ -93,8 +97,6 @@ describe('DeadlineIndicator', () => {
     });
     const text = textContentOf(element);
     expect(text).toContain('Closed');
-    // The scheduled deadline is in the future — it must not appear.
-    const futureYear = manuallyClosedPosition.closesAt.getFullYear().toString();
-    expect(text).not.toContain(futureYear);
+    expect(text).not.toContain(manuallyClosedPosition.closesAt.toISOString());
   });
 });
