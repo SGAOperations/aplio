@@ -226,15 +226,18 @@ export const getPositionForApply = cache(async function getPositionForApply(
   });
 });
 
-// Cross-position data — admin-gated callers only.
+// Admin-gated callers only. Post-filter so isAcceptingApplications stays the single source of truth.
 export async function getOpenPositionsSummary(
   take?: number,
 ): Promise<OpenPositionSummaryItem[]> {
-  return prisma.position.findMany({
+  const positions = await prisma.position.findMany({
     where: { status: 'open', deletedAt: null },
     select: {
       id: true,
       title: true,
+      status: true,
+      opensAt: true,
+      closesAt: true,
       _count: {
         select: {
           applications: {
@@ -244,8 +247,11 @@ export async function getOpenPositionsSummary(
       },
     },
     orderBy: { title: 'asc' },
-    ...(take !== undefined ? { take } : {}),
   });
+  const filtered = positions
+    .filter((p) => isAcceptingApplications(p))
+    .map(({ id, title, _count }) => ({ id, title, _count }));
+  return take !== undefined ? filtered.slice(0, take) : filtered;
 }
 
 // No status filter — the detail page gates drafts on the id-only manager list.

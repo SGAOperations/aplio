@@ -6,7 +6,10 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Position, User } from '@/prisma/client';
-import { getOpenPositions } from '@/prisma/data/positions';
+import {
+  getOpenPositions,
+  getOpenPositionsSummary,
+} from '@/prisma/data/positions';
 
 const now = new Date();
 const days = (n: number) => new Date(now.getTime() + n * 24 * 60 * 60 * 1000);
@@ -22,6 +25,7 @@ let undatedNever: Position;
 let draftPosition: Position;
 let deletedPosition: Position;
 let upcomingPosition: Position;
+let closedByDatePosition: Position;
 
 beforeAll(async () => {
   admin = await createTestUser({ isAdmin: true });
@@ -57,6 +61,11 @@ beforeAll(async () => {
   draftPosition = await createTestPosition(admin, { status: 'draft' });
   deletedPosition = await createTestPosition(admin, { deletedAt: new Date() });
   upcomingPosition = await createTestPosition(admin, { opensAt: days(5) });
+  // Title sorts first alphabetically — makes take-after-filter regression deterministic.
+  closedByDatePosition = await createTestPosition(admin, {
+    title: 'vitest-aaa-closed-by-date',
+    closesAt: days(-1),
+  });
 });
 
 afterAll(async () => {
@@ -124,5 +133,40 @@ describe('getOpenPositions ordering', () => {
     expect(ids).not.toContain(draftPosition.id);
     expect(ids).not.toContain(deletedPosition.id);
     expect(ids).not.toContain(upcomingPosition.id);
+  });
+});
+
+describe('getOpenPositionsSummary', () => {
+  it('excludes an upcoming position (opensAt in the future)', async () => {
+    const positions = await getOpenPositionsSummary();
+    const ids = positions.map((p) => p.id);
+    expect(ids).not.toContain(upcomingPosition.id);
+  });
+
+  it('excludes a closed_by_date position (closesAt in the past)', async () => {
+    const positions = await getOpenPositionsSummary();
+    const ids = positions.map((p) => p.id);
+    expect(ids).not.toContain(closedByDatePosition.id);
+  });
+
+  it('excludes draft and soft-deleted positions', async () => {
+    const positions = await getOpenPositionsSummary();
+    const ids = positions.map((p) => p.id);
+    expect(ids).not.toContain(draftPosition.id);
+    expect(ids).not.toContain(deletedPosition.id);
+  });
+
+  it('includes an accepting position', async () => {
+    const positions = await getOpenPositionsSummary();
+    const ids = positions.map((p) => p.id);
+    expect(ids).toContain(soon.id);
+  });
+
+  it('applies take after filtering, not before', async () => {
+    // closedByDatePosition sorts first; with the old bug take=1 would select then filter it out, yielding [].
+    const positions = await getOpenPositionsSummary(1);
+    expect(positions).toHaveLength(1);
+    expect(positions[0]!.id).not.toBe(closedByDatePosition.id);
+    expect(positions[0]!.id).not.toBe(upcomingPosition.id);
   });
 });
