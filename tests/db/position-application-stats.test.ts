@@ -68,6 +68,25 @@ describe('getPositionApplicationStats', () => {
     expect(stats?.counts.draft).toBe(1);
   });
 
+  it('counts no draft on a position that is not accepting', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const positions = await Promise.all([
+      createTestPosition(admin, { status: 'closed' }),
+      createTestPosition(admin, { closesAt: new Date(Date.now() - day) }),
+      createTestPosition(admin, { opensAt: new Date(Date.now() + day) }),
+    ]);
+    for (const position of positions)
+      for (const status of ['draft', 'withdrawn'] as const)
+        await createTestApplication(await createTestUser(), position, {
+          status,
+        });
+
+    const map = await getPositionApplicationStats(positions.map((p) => p.id));
+
+    for (const position of positions)
+      expect(map.get(position.id)?.counts).toEqual({ withdrawn: 1 });
+  });
+
   it('returns a zeroed entry for a soft-deleted position', async () => {
     const map = await getPositionApplicationStats([deletedPosition.id]);
     const stats = map.get(deletedPosition.id);

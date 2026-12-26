@@ -227,6 +227,28 @@ describe('closed-position draft exclusion', () => {
     expect(adminRows.map((r) => r.id)).not.toContain(draft.id);
   });
 
+  it('excludes drafts on an open position before its opensAt', async () => {
+    const manager = await createTestUser();
+    const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const notYetOpenPosition = await createTestPosition(manager, {
+      managers: [manager],
+      status: 'open',
+      opensAt: future,
+    });
+    const applicant = await createTestUser();
+    const draft = await createTestApplication(applicant, notYetOpenPosition, {
+      status: 'draft',
+    });
+
+    const now = new Date();
+    const rows = await getDraftApplications(manager, {}, 1, now);
+    expect(rows.map((r) => r.id)).not.toContain(draft.id);
+    expect(await getDraftApplicationsCount(manager, {}, now)).toBe(0);
+
+    const adminRows = await getDraftApplications(admin, {}, 1, now);
+    expect(adminRows.map((r) => r.id)).not.toContain(draft.id);
+  });
+
   it('still shows a draft on an open position within its window', async () => {
     const manager = await createTestUser();
     const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);

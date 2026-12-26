@@ -997,6 +997,7 @@ export async function getReviewableApplicants(
 // Cross-user aggregate — pass only position ids the caller manages.
 export async function getPositionApplicationStats(
   positionIds: string[],
+  now: Date = new Date(),
 ): Promise<Map<string, PositionApplicationStats>> {
   if (positionIds.length === 0) return new Map();
 
@@ -1005,8 +1006,13 @@ export async function getPositionApplicationStats(
     where: {
       positionId: { in: positionIds },
       deletedAt: null,
-      // Drafts stay visible; defence in depth, callers pass non-deleted ids.
+      // Draft positions stay visible; defence in depth, callers pass non-deleted ids.
       position: VISIBLE_POSITION_WHERE,
+      // Draft applications count only where the drafts list shows them.
+      OR: [
+        { status: { not: 'draft' } },
+        { position: buildAcceptingPositionWhere(now) },
+      ],
     },
     _count: true,
   });
