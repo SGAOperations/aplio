@@ -8,7 +8,7 @@ function rows(
   status: NominationCountRow['status'],
   constituencyType: NominationCountRow['constituencyType'] = 'community',
 ): NominationCountRow[] {
-  return Array(count).fill({ status, constituencyType });
+  return [{ status, constituencyType, count }];
 }
 
 describe('countNominations', () => {

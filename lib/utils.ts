@@ -559,6 +559,15 @@ export function isPositionActive(
     getPositionAvailability(position, now) === 'closed_by_date';
   if (!isClosed) return true;
 
+  // An open-ended nomination window hasn't closed, so the clock hasn't started.
+  if (
+    position.type === 'senate' &&
+    position.status === 'open' &&
+    position.nominationsStatus === 'open' &&
+    position.nominationsClosesAt === null
+  )
+    return true;
+
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - MANAGED_POSITIONS_WINDOW_DAYS);
 
