@@ -275,7 +275,7 @@ export type PositionDateInfo = {
     | 'Closed'
     | 'Was scheduled to open'
     | 'Was scheduled to close';
-  date: Date;
+  date: Date | null;
   emphasis: 'live' | 'calm' | 'stale';
 };
 
@@ -286,7 +286,7 @@ export type DeadlineTier = 'upcoming' | 'distant' | 'soon' | 'urgent' | 'past';
 export type DeadlineInfo = {
   tier: DeadlineTier;
   label: 'Opens' | 'Closes' | 'Closed';
-  date: Date;
+  date: Date | null;
   // Short form ("5d"); null when no countdown applies.
   compactCountdown: string | null;
 };

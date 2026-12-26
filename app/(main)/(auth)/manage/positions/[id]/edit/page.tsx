@@ -111,7 +111,7 @@ export default async function EditPositionPage({
           </p>
         </WarningCallout>
       )}
-      {draftPastDate && !draftPastOpenDate && (
+      {draftPastDate && !draftPastOpenDate && draftPastDate.date && (
         <WarningCallout>
           <div className="flex flex-col gap-1">
             <p className="font-medium">This position was scheduled to close.</p>
