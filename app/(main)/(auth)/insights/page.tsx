@@ -88,7 +88,7 @@ export default async function InsightsPage({
           <Suspense fallback={<AttentionSectionSkeleton />}>
             <AttentionSection />
           </Suspense>
-          <div className="grid gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
             <Suspense
               key={`${rangeKey}-volume`}
               fallback={<VolumeSectionSkeleton />}

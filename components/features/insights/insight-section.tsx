@@ -36,7 +36,7 @@ export function InsightSection({
         </h2>
         {note && <p className="text-muted-foreground text-xs">{note}</p>}
       </div>
-      <div className={cn('grid gap-4', subgrid && 'md:contents')}>
+      <div className={cn('grid grid-cols-1 gap-4', subgrid && 'md:contents')}>
         {children}
       </div>
     </section>
@@ -62,7 +62,7 @@ export function InsightSectionSkeleton({
       )}
     >
       <h2 className="text-lg font-semibold">{title}</h2>
-      <div className={cn('grid gap-4', subgrid && 'md:contents')}>
+      <div className={cn('grid grid-cols-1 gap-4', subgrid && 'md:contents')}>
         {children}
       </div>
     </section>

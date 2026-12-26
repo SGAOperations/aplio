@@ -14,7 +14,7 @@ export default function InsightsLoading() {
       />
       <Skeleton className="h-5 w-64" />
       <AttentionSectionSkeleton />
-      <div className="grid gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
         <VolumeSectionSkeleton />
         <ReviewSpeedSectionSkeleton />
       </div>

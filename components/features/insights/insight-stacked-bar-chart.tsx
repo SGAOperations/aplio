@@ -58,7 +58,9 @@ export function InsightStackedBarChart({
           allowDecimals={false}
         />
         <ChartTooltip content={<ChartTooltipContent />} />
-        <ChartLegend content={<ChartLegendContent />} />
+        <ChartLegend
+          content={<ChartLegendContent className="flex-wrap gap-y-1" />}
+        />
         {keys.map((k) => (
           <Bar
             key={k.key}
