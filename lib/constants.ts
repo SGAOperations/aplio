@@ -1385,3 +1385,63 @@ export const APLIO_ADMIN_POSITIONS = [
   'executive-vice-president',
   'vice-president-of-operational-affairs',
 ] as const;
+
+// ─── /insights ──────────────────────────────────────────────────────────
+
+export const INSIGHTS_RANGE_PRESETS = [
+  '30d',
+  '90d',
+  '12mo',
+  'all',
+  'custom',
+] as const;
+
+export const INSIGHTS_RANGE_PRESET_LABELS: Record<
+  (typeof INSIGHTS_RANGE_PRESETS)[number],
+  string
+> = {
+  '30d': 'Last 30 days',
+  '90d': 'Last 90 days',
+  '12mo': 'Last 12 months',
+  all: 'All time',
+  custom: 'Custom range',
+};
+
+export const INSIGHTS_RANGE_PRESET_OPTIONS: {
+  value: (typeof INSIGHTS_RANGE_PRESETS)[number];
+  label: string;
+}[] = INSIGHTS_RANGE_PRESETS.map((value) => ({
+  value,
+  label: INSIGHTS_RANGE_PRESET_LABELS[value],
+}));
+
+export const INSIGHTS_DEFAULT_RANGE = '90d' as const;
+
+export const INSIGHTS_OLDEST_LIST_SIZE = 5;
+
+// Past this many days, a daily series is too dense to read — switch to weekly.
+export const INSIGHTS_DAILY_MAX_DAYS = 92;
+
+// Upper-exclusive day-count bucket edges; the last label catches everything at/above the final edge.
+export const INSIGHTS_DURATION_BUCKET_EDGES_DAYS = [1, 3, 7, 15, 29] as const;
+export const INSIGHTS_DURATION_BUCKET_LABELS = [
+  '<1 day',
+  '1–2 days',
+  '3–6 days',
+  '1–2 weeks',
+  '2–4 weeks',
+  '4+ weeks',
+] as const;
+
+export const INSIGHTS_AGING_BUCKET_EDGES_DAYS = [3, 7, 14, 30] as const;
+export const INSIGHTS_AGING_BUCKET_LABELS = [
+  '0–2 days',
+  '3–6 days',
+  '7–13 days',
+  '14–29 days',
+  '30+ days',
+] as const;
+
+// Top N series drawn individually before collapsing the rest into "All other positions".
+export const INSIGHTS_TOP_POSITION_SERIES = 4;
+export const INSIGHTS_OTHER_POSITIONS_LABEL = 'All other positions';

@@ -14,6 +14,7 @@ import type {
   EMAIL_FAILURE_STATUSES,
   EMAIL_STATUS_VALUES,
   EMAIL_TEMPLATE_VALUES,
+  INSIGHTS_RANGE_PRESETS,
   PublicApplicationStatus,
   USER_ROLE_FILTER_VALUES,
 } from '@/lib/constants';
@@ -630,3 +631,82 @@ export type WeeklyDigestRecipient = {
   statusCounts: WeeklyDigestStatusCount[];
   openPositions: Pick<ManagerDigestPosition, 'positionId' | 'title'>[];
 };
+
+// ─── /insights ──────────────────────────────────────────────────────────
+
+export type InsightsRangePreset = (typeof INSIGHTS_RANGE_PRESETS)[number];
+
+// start is null only for the 'all' preset. fromDay/toDay are org-local
+// YYYY-MM-DD, used for zero-filling day series.
+export interface InsightsRange {
+  preset: InsightsRangePreset;
+  start: Date | null;
+  end: Date;
+  fromDay: string | null;
+  toDay: string;
+  granularity: 'day' | 'week';
+}
+
+// coveredCount/totalCount are both submitted-application counts within the
+// query's population; historyStart is the earliest real ApplicationStatusEvent, globally.
+export interface InsightsCoverage {
+  coveredCount: number;
+  totalCount: number;
+  historyStart: Date | null;
+}
+
+export interface CountBucket {
+  label: string;
+  count: number;
+}
+
+export interface DurationSummary {
+  n: number;
+  medianHours: number | null;
+  meanHours: number | null;
+  histogram: CountBucket[];
+}
+
+export interface SeriesPoint {
+  day: string;
+  count: number;
+}
+
+export interface StackedSeriesKey {
+  positionId: string;
+  label: string;
+}
+
+export interface StackedSeriesPoint {
+  day: string;
+  values: Record<string, number>;
+}
+
+export interface AttentionInsights {
+  untouched: { count: number; oldestDays: number | null };
+  agingQueue: {
+    n: number;
+    buckets: CountBucket[];
+    oldest: {
+      applicationId: string;
+      name: string;
+      positionTitle: string;
+      status: $Enums.ApplicationStatus;
+      ageDays: number;
+    }[];
+  };
+}
+
+export interface VolumeInsights {
+  n: number;
+  series: SeriesPoint[];
+  stackedSeries: StackedSeriesPoint[];
+  stackedKeys: StackedSeriesKey[];
+}
+
+export interface ReviewSpeedInsights {
+  timeToDecision: DurationSummary & {
+    awaitingCount: number;
+    coverage: InsightsCoverage;
+  };
+}
