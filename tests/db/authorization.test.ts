@@ -7,7 +7,6 @@ import {
   createTestUser,
 } from '@/tests/helpers/fixtures';
 import { actAs } from '@/tests/stubs/auth-server';
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -30,11 +29,6 @@ import {
   deletePositionQuestion,
   updatePositionQuestion,
 } from '@/prisma/actions/position-question-actions';
-import {
-  createUser,
-  deactivateUser,
-  toggleUserAdmin,
-} from '@/prisma/actions/users';
 import type { Application, Position, User } from '@/prisma/client';
 import { getActivityGroups } from '@/prisma/data/activity';
 import {
@@ -692,78 +686,15 @@ describe('createOrUpdateApplicationAnswer', () => {
   });
 });
 
-describe('toggleUserAdmin / deactivateUser / createUser', () => {
-  it('rejects a non-admin caller', async () => {
-    const target = await createTestUser();
-    actAs(applicant);
-    await expect(
-      toggleUserAdmin({ userId: target.id, makeAdmin: true }),
-    ).rejects.toThrow();
-    await expect(deactivateUser({ userId: target.id })).rejects.toThrow();
-    await expect(
-      createUser({ email: `${target.email}.new`, isAdmin: false }),
-    ).rejects.toThrow();
+it('rejects requireAdmin for a freshly-demoted admin on their next request', async () => {
+  const demoted = await createTestUser({ isAdmin: true });
+  await prisma.user.update({
+    where: { id: demoted.id },
+    data: { isAdmin: false },
   });
 
-  it('refuses an admin changing their own admin role', async () => {
-    actAs(admin);
-    const result = await toggleUserAdmin({
-      userId: admin.id,
-      makeAdmin: false,
-    });
-    expect(result).toEqual({ error: 'You cannot change your own admin role.' });
-  });
-
-  it('refuses to change admin on an SGAuth-linked account', async () => {
-    const target = await createTestUser({ sgauthUserId: randomUUID() });
-    actAs(admin);
-    const result = await toggleUserAdmin({
-      userId: target.id,
-      makeAdmin: true,
-    });
-    expect(result).toEqual({
-      error:
-        "Admin access comes from holding an SGA executive position in SGAuth, so it can't be changed here.",
-    });
-    const unchanged = await prisma.user.findUniqueOrThrow({
-      where: { id: target.id },
-    });
-    expect(unchanged.isAdmin).toBe(false);
-  });
-
-  it('refuses an admin deactivating their own account', async () => {
-    actAs(admin);
-    const result = await deactivateUser({ userId: admin.id });
-    expect(result).toEqual({
-      error: 'You cannot deactivate your own account.',
-    });
-  });
-
-  it('deactivates a user', async () => {
-    const target = await createTestUser();
-    actAs(admin);
-    const result = await deactivateUser({ userId: target.id });
-    expect(result).toBeUndefined();
-
-    const targetRow = await prisma.user.findUniqueOrThrow({
-      where: { id: target.id },
-    });
-    expect(targetRow.deletedAt).not.toBeNull();
-  });
-
-  it('rejects requireAdmin for a freshly-demoted admin on their next request', async () => {
-    const demoted = await createTestUser({ isAdmin: true });
-
-    actAs(admin);
-    const result = await toggleUserAdmin({
-      userId: demoted.id,
-      makeAdmin: false,
-    });
-    expect(result).toBeUndefined();
-
-    actAs(await prisma.user.findUniqueOrThrow({ where: { id: demoted.id } }));
-    await expect(requireAdmin()).rejects.toThrow();
-  });
+  actAs(await prisma.user.findUniqueOrThrow({ where: { id: demoted.id } }));
+  await expect(requireAdmin()).rejects.toThrow();
 });
 
 describe('deactivated users excluded from admin queries', () => {

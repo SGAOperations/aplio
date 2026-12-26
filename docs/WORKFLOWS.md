@@ -29,7 +29,7 @@ Behaviour shared by many workflows is stated once under [Cross-cutting behaviour
 
 **[Position manager (PM)](#position-manager-pm)** — [PM-1](#pm-1-see-your-dashboard) · [PM-2](#pm-2-see-the-positions-you-manage) · [PM-3](#pm-3-create-a-position) · [PM-4](#pm-4-edit-position-details) · [PM-5](#pm-5-manage-position-questions) · [PM-6](#pm-6-add-a-manager) · [PM-7](#pm-7-remove-a-manager) · [PM-8](#pm-8-work-the-application-queue) · [PM-9](#pm-9-open-an-application-for-review) · [PM-10](#pm-10-preview-or-download-an-applicants-file-answer) · [PM-11](#pm-11-move-one-application-through-the-status-path) · [PM-12](#pm-12-move-several-applications-at-once) · [PM-13](#pm-13-reorder-position-questions) · [PM-14](#pm-14-override-a-status-undo-or-review-its-history)
 
-**[Admin (AD)](#admin-ad)** — [AD-1](#ad-1-see-every-position) · [AD-2](#ad-2-edit-an-archived-position) · [AD-3](#ad-3-delete-a-position) · [AD-4](#ad-4-create-a-global-question) · [AD-5](#ad-5-edit-a-global-question) · [AD-6](#ad-6-delete-a-global-question) · [AD-7](#ad-7-create-a-user) · [AD-8](#ad-8-grant-or-revoke-admin) · [AD-9](#ad-9-deactivate-a-user) · [AD-10](#ad-10-find-a-user) · [AD-11](#ad-11-reorder-global-questions) · [AD-12](#ad-12-look-up-an-email) · [AD-13](#ad-13-force-withdraw-an-application)
+**[Admin (AD)](#admin-ad)** — [AD-1](#ad-1-see-every-position) · [AD-2](#ad-2-edit-an-archived-position) · [AD-3](#ad-3-delete-a-position) · [AD-4](#ad-4-create-a-global-question) · [AD-5](#ad-5-edit-a-global-question) · [AD-6](#ad-6-delete-a-global-question) · [AD-7](#ad-7-create-a-user-retired) · [AD-8](#ad-8-grant-or-revoke-admin) · [AD-9](#ad-9-deactivate-a-user-retired) · [AD-10](#ad-10-find-a-user) · [AD-11](#ad-11-reorder-global-questions) · [AD-12](#ad-12-look-up-an-email) · [AD-13](#ad-13-force-withdraw-an-application)
 
 ---
 
@@ -73,7 +73,7 @@ Every action gives a `sonner` toast: a success toast, the returned `{ error }` v
 
 ### XC-7 Deactivated account
 
-A live session whose `User` row has been soft-deleted resolves as `deactivated`, not anonymous. `getCurrentUser()` redirects it to `/login/deactivated` — "Account deactivated", the signed-in email, a sign-out link to SGAuth ([AP-16](#ap-16-sign-out)) and a link to `/positions`. SGAuth still signs the person in; the block is Aplio's ([AN-4](#an-4-sign-in-with-sgauth)).
+A live session whose `User` row has been soft-deleted resolves as `deactivated`, not anonymous. `getCurrentUser()` redirects it to `/login/deactivated` — "Account deactivated", the signed-in email, a sign-out link to SGAuth ([AP-16](#ap-16-sign-out)) and a link to `/positions`. SGAuth still signs the person in; the block applies to a row soft-deleted in Aplio ([AN-4](#an-4-sign-in-with-sgauth)).
 
 ### XC-8 Applicant-facing status grouping
 
@@ -166,7 +166,7 @@ Anyone not signed in. The only routes they can use are `/positions`, `/positions
 - **Trigger** — **Sign in** in the sidebar, any redirect from [XC-1](#xc-1-sign-in-gate-and-the-redirectto-round-trip), or `/login`.
 - **Happy path** — `/login` redirects to SGAuth's sign-in (`sgauthLoginUrl`, built on the SDK's `loginUrl`) with the absolute return URL. SGAuth owns the whole sign-in: password or first-time set-password email, verification, and its own rate limits. Back on Aplio, `getServerSession()` validates the SGAuth cookie and `resolveSgauthUser` maps it to the Aplio `User` row: by `sgauthUserId`, else an unlinked row with the same address (case-insensitive) is linked once, else a new row is created from SGAuth's email and name.
 - **Failure / edge**
-  - A deactivated Aplio row → `/login/deactivated` ([XC-7](#xc-7-deactivated-account)). SGAuth signs the person in; deactivation is Aplio-only.
+  - A deactivated Aplio row → `/login/deactivated` ([XC-7](#xc-7-deactivated-account)). SGAuth signs the person in; the block applies to a row soft-deleted in Aplio.
   - An address already linked to a different SGAuth user → not taken over; the request throws to the global boundary.
   - SGAuth unreachable → the SDK serves a cached session for up to its stale window, otherwise treats the caller as signed out.
   - Where bypass is allowed (local dev, opted-in previews), `/login` shows **Sign in with SGA** and the bypass link instead of redirecting ([AN-8](#an-8-dev-bypass-sign-in)).
@@ -659,37 +659,19 @@ An admin is a **manager on every position**: every [Position manager](#position-
   - Unexpected throw → **"Something went wrong. Please try again."**
 - **End state** — the question disappears from `/profile` and from every stepper. Existing answer rows survive with their label snapshots, so submitted applications still read correctly.
 
-### AD-7 Create a user
+### AD-7 Create a user (retired)
 
-- **Trigger** — **Create user** on `/users` ("Manage platform accounts and admin access."). Hidden, and `createUser` throws, once `APLIO_READ_CUTOVER_AT` has passed.
-- **Happy path** — `createUser` (behind `requireAdmin`) lowercases the email and inserts the user with the optional name and admin flag. Toast **"User created."**, or **"Admin user created."** when the admin box was checked.
-- **Failure / edge**
-  - Email already in use → **"A user with this email already exists."** The pre-check is racy; the `P2002` catch is what actually guarantees uniqueness, and it returns the same message.
-  - The email belongs to a deactivated account → **"That email belongs to a deactivated account. Reactivating requires a direct database change — contact engineering."** Deactivation intentionally keeps the email so it is not freed for reuse.
-  - Invalid email → "Enter a valid email address."
-  - Non-admin → throws; the page is `requireAdminOr404`.
-- **End state** — a `User` row exists before that person has ever signed in; their first SGAuth sign-in links this row by address rather than creating a new one, so the name survives. The admin box is provisional: from that first sign-in, `isAdmin` follows the person's SGAuth executive positions ([AD-8](#ad-8-grant-or-revoke-admin)). The new row is dual-written to SGAuth the same way as a first sign-in ([AN-4](#an-4-sign-in-with-sgauth)).
+Retired with the move to SGAuth: accounts are created in SGAuth, and an Aplio row is created or linked on first sign-in ([AN-4](#an-4-sign-in-with-sgauth)).
 
 ### AD-8 Grant or revoke admin
 
-- **Trigger** — someone takes or leaves one of the SGA executive positions in SGAuth: `student-body-president`, `executive-vice-president` or `vice-president-of-operational-affairs` (`APLIO_ADMIN_POSITIONS`). The `/users` toggle still works, but only for accounts not yet linked to SGAuth: never signed in through it, or bypass users. Once `APLIO_READ_CUTOVER_AT` has passed the toggle is hidden and `toggleUserAdmin` throws.
-- **Happy path** — on the holder's next request, `resolveSgauthUser` sets `User.isAdmin` from those positions, so every guard, scope and the `/users` list follow SGAuth. SGAuth admin and every other position, other VPs and senators included, grant nothing. Position managers are separate and stay Aplio-level ([PM-6](#pm-6-add-a-manager), [PM-7](#pm-7-remove-a-manager)). For an unlinked account, `toggleUserAdmin` writes the flag. Toast **"User promoted to admin."** or **"Admin removed."**
-- **Failure / edge**
-  - The `/users` toggle on an SGAuth-linked account → **"Admin access comes from holding an SGA executive position in SGAuth, so it can't be changed here."**
-  - Targeting yourself → **"You cannot change your own admin role."** — enforced server-side as well as in the UI.
-  - The user was deactivated in the meantime → the action **throws** (not reachable from a freshly-rendered list) → **"Something went wrong. Please try again."**
-  - An unlinked account's toggled flag is replaced by SGAuth's answer at that person's first SGAuth sign-in.
+- **Trigger** — someone takes or leaves one of the SGA executive positions in SGAuth: `student-body-president`, `executive-vice-president` or `vice-president-of-operational-affairs` (`APLIO_ADMIN_POSITIONS`). Aplio has no control for it.
+- **Happy path** — on the holder's next request, `resolveSgauthUser` sets `User.isAdmin` from those positions, so every guard, scope and the `/users` list follow SGAuth. SGAuth admin and every other position, other VPs and senators included, grant nothing. Position managers are separate and stay Aplio-level ([PM-6](#pm-6-add-a-manager), [PM-7](#pm-7-remove-a-manager)).
 - **End state** — `isAdmin` matches the executive positions as of the holder's latest request. Nav, scope and capabilities change on their next render.
 
-### AD-9 Deactivate a user
+### AD-9 Deactivate a user (retired)
 
-- **Trigger** — the deactivate control on a `/users` row, behind a confirmation. Hidden, and `deactivateUser` throws, once `APLIO_READ_CUTOVER_AT` has passed; deactivation then happens in SGAuth, which fails the person's SGAuth session.
-- **Happy path** — `deactivateUser` runs one transaction: soft-delete the user, then **delete** (not expire) every session they hold, so reactivation cannot resurrect a session on a device they no longer control. Toast **"User deactivated."**
-- **Failure / edge**
-  - Targeting yourself → **"You cannot deactivate your own account."**
-  - Already deactivated → the action throws → generic toast.
-  - Their email is deliberately left intact, which is why [AD-7](#ad-7-create-a-user) refuses to reuse it.
-- **End state** — the user is signed out everywhere. A new sign-in attempt is refused before the code is sent, and any surviving session lands on `/login/deactivated` ([XC-7](#xc-7-deactivated-account)). Their applications remain visible to reviewers.
+Retired with the move to SGAuth: deactivation happens in SGAuth, which ends the person's session. Rows deactivated in Aplio before the move still land on `/login/deactivated` ([XC-7](#xc-7-deactivated-account)).
 
 ### AD-10 Find a user
 
@@ -697,7 +679,7 @@ An admin is a **manager on every position**: every [Position manager](#position-
 - **Happy path** — rows default-sort by role: admins, then managers, then everyone else, alphabetical by name (email fallback) within each group. Roles is a sortable column; clicking it restores this order after another sort has replaced it. **Role** and **Managed position** are multi-select dropdowns (searchable for Managed position) that compose with the existing search box (name, email, or a managed position's title); the Managed position field is omitted entirely when no user manages anything. Both live in the URL (`?role=`, `?position=`, repeated for more than one) via `nuqs`, shallow — filtering happens in memory over the already-fetched user list, so picking a filter never refetches or flashes a skeleton, and the URL is still copy/paste shareable. The count line shows the filtered total plus admin and manager counts — both always render, including zero — and updates live as filters change. Role is badge semantics: a user who is both admin and manager counts toward, and is matched by, both figures, even though they sort into the admin group. A user who signed in but never set a name (blank, not missing) sorts and searches by email, and their row shows the email alone in the name position — no placeholder caption, and never a blank cell. The desktop row shows a manager's first two positions plus a `+N more` badge for the rest; hovering, focusing, or tapping the badge discloses the hidden titles in a tooltip, and its accessible name already carries them for screen readers even with the tooltip closed. The mobile card has the vertical room to skip the truncation and lists every managed position. A **Last sign-in** column (relative time, exact datetime on hover) shows `—` (announced as "No sign-in recorded") for a user with no stamped `lastLoginAt` — sorting it puts those `—` rows last in both directions, ahead of a stable `createdAt desc` order among themselves. The mobile card shows the same value or "No sign-in recorded" in its meta row.
 - **Failure / edge**
   - No match → the table's "No users match your filters." row/card; **Clear filters** resets search, role and managed position together.
-- **End state** — read-only; promote/deactivate ([AD-8](#ad-8-grant-or-revoke-admin), [AD-9](#ad-9-deactivate-a-user)) work unchanged from either the desktop row or the mobile card.
+- **End state** — read-only; there are no per-row controls.
 
 ### AD-11 Reorder global questions
 
@@ -734,6 +716,6 @@ An admin is a **manager on every position**: every [Position manager](#position-
 
 ### Known open
 
-- Reactivating a deactivated account has no UI at all — the copy in [AD-7](#ad-7-create-a-user) points at a direct database change.
+- Reactivating a deactivated account has no UI at all — a row soft-deleted in Aplio ([XC-7](#xc-7-deactivated-account)) needs a direct database change.
 - There is no audit trail surface. Rows carry `createdById` / `updatedById` / `deletedById`, but nothing renders them, so "who moved this application to rejected" is not answerable in the app.
 - The email log's `to` search is an unindexed `contains` scan and the table has no retention/pruning policy — both fine at current volume, both a follow-up if the table grows.

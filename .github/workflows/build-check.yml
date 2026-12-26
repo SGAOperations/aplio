@@ -24,7 +24,6 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://admin:admin@localhost:5432/aplio_build
-      BETTER_AUTH_SECRET: build-check-dummy-secret
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

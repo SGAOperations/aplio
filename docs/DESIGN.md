@@ -84,7 +84,7 @@ The vocabulary lives in `lib/icons.ts` as five separately-exported `Record<Enum,
 - **Tint:** `text-muted-foreground` by default; `text-destructive` / `text-warning` / `text-success` / `text-info` only where the icon carries that semantic. Never a hardcoded colour. Inside a coloured `Badge` the icon inherits the paired `-foreground` — set no tint.
 - **Icons never carry meaning alone.** Every icon sits beside a text label or an `aria-label`; colour + shape is a redundancy for WCAG 1.4.1, never the only channel.
 - **Icon-free by rule:** page titles (`PageHeader` h1), form labels and `FormMessage`, table body cells, data/value chips, role badges (`Admin` / `Manager`), and the `(legal)` prose pages plus `markdown.tsx` (user-authored content).
-- **shadcn CLI output is exempt.** `checkbox` `command` `dialog` `dropdown-menu` `input-otp` `pagination` `popover` `radio-group` `select` `sheet` keep the CLI's emitted names (`XIcon`, `CheckIcon`, `MoreHorizontalIcon`, …) so re-running `shadcn add` produces no diff. Every other `components/ui/*` file is hand-written and bound by these rules.
+- **shadcn CLI output is exempt.** `checkbox` `command` `dialog` `dropdown-menu` `pagination` `popover` `radio-group` `select` `sheet` keep the CLI's emitted names (`XIcon`, `CheckIcon`, `MoreHorizontalIcon`, …) so re-running `shadcn add` produces no diff. Every other `components/ui/*` file is hand-written and bound by these rules.
 
 ## 7. Do / Don't
 
