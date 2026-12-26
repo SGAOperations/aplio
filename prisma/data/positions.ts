@@ -23,7 +23,6 @@ import {
   type PositionDeletionSummary,
   type PositionDetail,
   type PositionForEdit,
-  type PositionSenateFields,
   type PositionStatusActivity,
   type PositionWithQuestions,
   type Reviewer,
@@ -100,25 +99,20 @@ export function withPositionActivity<
 } {
   const { applications, ...rest } = row;
 
-  const statusTimestamps = applications
-    .map((app) => app.statusEvents[0]?.createdAt)
-    .filter((t): t is Date => t !== undefined);
-
-  const nominationTimestamps = applications
-    .map((app) => app.nominations[0]?.reviewedAt)
-    .filter((t): t is Date => t !== null && t !== undefined);
-
   return {
     ...rest,
-    lastStatusChangeAt:
-      statusTimestamps.length > 0
-        ? new Date(Math.max(...statusTimestamps.map((t) => t.getTime())))
-        : null,
-    lastNominationDecisionAt:
-      nominationTimestamps.length > 0
-        ? new Date(Math.max(...nominationTimestamps.map((t) => t.getTime())))
-        : null,
+    lastStatusChangeAt: latestDate(
+      applications.map((app) => app.statusEvents[0]?.createdAt),
+    ),
+    lastNominationDecisionAt: latestDate(
+      applications.map((app) => app.nominations[0]?.reviewedAt),
+    ),
   };
+}
+
+function latestDate(dates: (Date | null | undefined)[]): Date | null {
+  const times = dates.flatMap((date) => (date ? [date.getTime()] : []));
+  return times.length > 0 ? new Date(Math.max(...times)) : null;
 }
 
 // Filtered post-fetch so isAcceptingApplications stays the single source of truth.
@@ -481,20 +475,5 @@ export async function getRecentPositionDeletions(
     select: { id: true, title: true, deletedAt: true },
     orderBy: [{ deletedAt: 'desc' }, { id: 'desc' }],
     take,
-  });
-}
-
-export async function getPositionSenateFields(
-  positionId: string,
-): Promise<PositionSenateFields | null> {
-  return prisma.position.findFirst({
-    where: { id: positionId, deletedAt: null },
-    select: {
-      type: true,
-      requiredNominations: true,
-      nominationsStatus: true,
-      nominationsOpensAt: true,
-      nominationsClosesAt: true,
-    },
   });
 }

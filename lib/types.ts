@@ -264,53 +264,12 @@ export type NominationCounts = {
   acceptedOverLimit: number;
 };
 
-// Senate columns for a single position — returned by getPositionSenateFields.
-export type PositionSenateFields = Prisma.PositionGetPayload<{
-  select: {
-    type: true;
-    requiredNominations: true;
-    nominationsStatus: true;
-    nominationsOpensAt: true;
-    nominationsClosesAt: true;
-  };
-}>;
-
-// Nomination row for a single application — returned by getNominationsForApplication.
-export type NominationForApplication = Prisma.NominationGetPayload<{
-  select: {
-    id: true;
-    fullName: true;
-    email: true;
-    college: true;
-    major: true;
-    constituencyType: true;
-    constituency: true;
-    status: true;
-    reviewedAt: true;
-    createdAt: true;
-  };
-}>;
-
 // Nomination row for the position-level review list — returned by getNominationsForPosition.
 // Includes the applicant identity so a reviewer can link back.
 export type NominationForPosition = Prisma.NominationGetPayload<{
-  select: {
-    id: true;
-    fullName: true;
-    email: true;
-    college: true;
-    major: true;
-    constituencyType: true;
-    constituency: true;
-    status: true;
-    reviewedAt: true;
-    createdAt: true;
+  include: {
     application: {
-      select: {
-        id: true;
-        applicantName: true;
-        user: { select: { id: true; name: true; email: true } };
-      };
+      include: { user: { select: { id: true; name: true; email: true } } };
     };
   };
 }>;

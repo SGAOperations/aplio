@@ -373,22 +373,17 @@ export function markdownToPlainText(markdown: string): string {
     .trim();
 }
 
-export function getWindowAvailability(
-  window: PositionWindow,
-  now: Date,
-): PositionAvailability {
-  if (window.status !== 'open') return 'unavailable';
-  if (window.opensAt !== null && now < window.opensAt) return 'upcoming';
-  if (window.closesAt !== null && now > window.closesAt)
-    return 'closed_by_date';
-  return 'accepting';
-}
-
 export function getPositionAvailability(
   position: PositionWindow,
   now: Date = new Date(),
 ): PositionAvailability {
-  return getWindowAvailability(position, now);
+  if (position.status !== 'open') return 'unavailable';
+
+  if (position.opensAt !== null && now < position.opensAt) return 'upcoming';
+  if (position.closesAt !== null && now > position.closesAt)
+    return 'closed_by_date';
+
+  return 'accepting';
 }
 
 export function getNominationAvailability(
@@ -397,7 +392,7 @@ export function getNominationAvailability(
 ): PositionAvailability {
   if (position.type !== 'senate' || position.status !== 'open')
     return 'unavailable';
-  return getWindowAvailability(
+  return getPositionAvailability(
     {
       status: position.nominationsStatus,
       opensAt: position.nominationsOpensAt,
@@ -567,34 +562,19 @@ export function isPositionActive(
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - MANAGED_POSITIONS_WINDOW_DAYS);
 
-  const appClose = position.closesAt ?? position.updatedAt;
-
-  let closedSince: Date;
-  if (position.type === 'senate') {
-    // Nomination close: nominationsClosesAt, or updatedAt when status is 'closed'
-    // (approx — no event table).
-    const nomClose =
+  const activity = [
+    position.closesAt ?? position.updatedAt,
+    position.lastStatusChangeAt,
+  ];
+  // A manually closed nomination window has no close date, so updatedAt approximates it.
+  if (position.type === 'senate')
+    activity.push(
       position.nominationsClosesAt ??
-      (position.nominationsStatus === 'closed' ? position.updatedAt : null);
-    closedSince =
-      nomClose !== null && nomClose > appClose ? nomClose : appClose;
-  } else {
-    closedSince = appClose;
-  }
+        (position.nominationsStatus === 'closed' ? position.updatedAt : null),
+      position.lastNominationDecisionAt,
+    );
 
-  if (closedSince >= cutoff) return true;
-
-  if (
-    position.lastStatusChangeAt !== null &&
-    position.lastStatusChangeAt >= cutoff
-  )
-    return true;
-
-  return (
-    position.type === 'senate' &&
-    position.lastNominationDecisionAt !== null &&
-    position.lastNominationDecisionAt >= cutoff
-  );
+  return activity.some((date) => date !== null && date >= cutoff);
 }
 
 // A null date always sorts last, regardless of direction.

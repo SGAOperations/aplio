@@ -4,42 +4,30 @@ export function countNominations(
   rows: NominationCountRow[],
   requiredNominations: number,
 ): NominationCounts {
-  let accepted = 0;
-  let reviewing = 0;
-  let rejected = 0;
-  let acceptedCommunity = 0;
-  let reviewingCommunity = 0;
+  const withStatus = (status: NominationCountRow['status']) =>
+    rows.filter((row) => row.status === status);
+  const communityCount = (matches: NominationCountRow[]) =>
+    matches.filter((row) => row.constituencyType === 'community').length;
 
-  for (const row of rows) {
-    if (row.status === 'accepted') {
-      accepted++;
-      if (row.constituencyType === 'community') acceptedCommunity++;
-    } else if (row.status === 'reviewing') {
-      reviewing++;
-      if (row.constituencyType === 'community') reviewingCommunity++;
-    } else {
-      rejected++;
-    }
-  }
-
+  const accepted = withStatus('accepted');
+  const reviewing = withStatus('reviewing');
   const communityLimit = Math.floor(requiredNominations / 2);
-  const missing = Math.max(0, requiredNominations - accepted);
-  const reviewingOverLimit = Math.max(
-    0,
-    Math.min(
-      reviewingCommunity,
-      acceptedCommunity + reviewingCommunity - communityLimit,
-    ),
-  );
-  const acceptedOverLimit = Math.max(0, acceptedCommunity - communityLimit);
+  const acceptedCommunity = communityCount(accepted);
+  const reviewingCommunity = communityCount(reviewing);
 
   return {
-    accepted,
-    reviewing,
-    rejected,
-    missing,
+    accepted: accepted.length,
+    reviewing: reviewing.length,
+    rejected: withStatus('rejected').length,
+    missing: Math.max(0, requiredNominations - accepted.length),
     communityLimit,
-    reviewingOverLimit,
-    acceptedOverLimit,
+    reviewingOverLimit: Math.max(
+      0,
+      Math.min(
+        reviewingCommunity,
+        acceptedCommunity + reviewingCommunity - communityLimit,
+      ),
+    ),
+    acceptedOverLimit: Math.max(0, acceptedCommunity - communityLimit),
   };
 }
