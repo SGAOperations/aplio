@@ -53,7 +53,14 @@ export function PositionDateLine({
     >
       <Icon className={cn('size-4 shrink-0', iconClass)} />
       <span>
-        {dateInfo.label} <LocalTime date={dateInfo.date} precision="datetime" />
+        {dateInfo.date ? (
+          <>
+            {dateInfo.label}{' '}
+            <LocalTime date={dateInfo.date} precision="datetime" />
+          </>
+        ) : (
+          dateInfo.label
+        )}
       </span>
     </p>
   );

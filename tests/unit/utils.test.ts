@@ -297,21 +297,29 @@ describe('getPositionDateInfo', () => {
     ).toEqual({ label: 'Closed', date: closesAt, emphasis: 'calm' });
   });
 
-  it('reads Closed, calm, for a closed position with a closesAt', () => {
+  it('reads Closed, calm, no date for a closed position with a past closesAt', () => {
     const closesAt = new Date(NOW);
     closesAt.setDate(closesAt.getDate() - 5);
     expect(
       getPositionDateInfo({ status: 'closed', opensAt: null, closesAt }, NOW),
-    ).toEqual({ label: 'Closed', date: closesAt, emphasis: 'calm' });
+    ).toEqual({ label: 'Closed', date: null, emphasis: 'calm' });
   });
 
-  it('returns null for a closed position with no closesAt', () => {
+  it('reads Closed, calm, no date for a closed position with no closesAt', () => {
     expect(
       getPositionDateInfo(
         { status: 'closed', opensAt: null, closesAt: null },
         NOW,
       ),
-    ).toBeNull();
+    ).toEqual({ label: 'Closed', date: null, emphasis: 'calm' });
+  });
+
+  it('reads Closed, calm, no date for a closed position with a future closesAt (regression)', () => {
+    const closesAt = new Date(NOW);
+    closesAt.setDate(closesAt.getDate() + 10);
+    expect(
+      getPositionDateInfo({ status: 'closed', opensAt: null, closesAt }, NOW),
+    ).toEqual({ label: 'Closed', date: null, emphasis: 'calm' });
   });
 });
 
@@ -358,7 +366,7 @@ describe('getDeadlineInfo', () => {
     ).toBeNull();
   });
 
-  it('reads past for a closed position with a past closesAt', () => {
+  it('reads past, no date for a closed position with a past closesAt', () => {
     const closesAt = new Date(NOW);
     closesAt.setDate(closesAt.getDate() - 5);
     expect(
@@ -366,7 +374,20 @@ describe('getDeadlineInfo', () => {
     ).toEqual({
       tier: 'past',
       label: 'Closed',
-      date: closesAt,
+      date: null,
+      compactCountdown: null,
+    });
+  });
+
+  it('reads past, no date for a closed position with a future closesAt (regression)', () => {
+    const closesAt = new Date(NOW);
+    closesAt.setDate(closesAt.getDate() + 10);
+    expect(
+      getDeadlineInfo({ status: 'closed', opensAt: null, closesAt }, NOW),
+    ).toEqual({
+      tier: 'past',
+      label: 'Closed',
+      date: null,
       compactCountdown: null,
     });
   });
