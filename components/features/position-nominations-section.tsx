@@ -11,6 +11,7 @@ import {
 import type { PositionStatus } from '@/prisma/client';
 
 import {
+  NOMINATIONS_OPEN_DRAFT_ERROR,
   NOMINATIONS_OPEN_PAST_CLOSE_ERROR,
   NOMINATIONS_STATUS_ACTIONS,
   type NominationsTargetStatus,
@@ -42,6 +43,7 @@ const NOMINATION_FIELDS: ScheduleFieldConfig[] = [
 interface PositionNominationsSectionProps {
   positionId: string;
   nominationsStatus: PositionStatus;
+  isDraft: boolean;
   closesAt: Date | null;
   closesAtPast: boolean;
   requiredNominations: number | null;
@@ -51,6 +53,7 @@ interface PositionNominationsSectionProps {
 export function PositionNominationsSection({
   positionId,
   nominationsStatus,
+  isDraft,
   closesAt,
   closesAtPast,
   requiredNominations,
@@ -60,8 +63,12 @@ export function PositionNominationsSection({
   const isOpen = nominationsStatus === 'open';
   const target: NominationsTargetStatus = isOpen ? 'closed' : 'open';
   const action = NOMINATIONS_STATUS_ACTIONS[target];
-  const disabledReason =
-    !isOpen && closesAtPast ? NOMINATIONS_OPEN_PAST_CLOSE_ERROR : null;
+  const openBlockedReason = isDraft
+    ? NOMINATIONS_OPEN_DRAFT_ERROR
+    : closesAtPast
+      ? NOMINATIONS_OPEN_PAST_CLOSE_ERROR
+      : null;
+  const disabledReason = isOpen ? null : openBlockedReason;
 
   function performMove() {
     startTransition(async () => {

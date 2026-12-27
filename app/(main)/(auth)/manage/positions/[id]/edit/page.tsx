@@ -284,6 +284,7 @@ export default async function EditPositionPage({
                 <PositionNominationsSection
                   positionId={position.id}
                   nominationsStatus={position.nominationsStatus}
+                  isDraft={position.status === 'draft'}
                   closesAt={position.nominationsClosesAt}
                   closesAtPast={nominationsClosesAtPast}
                   requiredNominations={position.requiredNominations}

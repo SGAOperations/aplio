@@ -1040,6 +1040,8 @@ export const POSITION_TRANSITION_ACTIONS: Record<
 
 export const NOMINATIONS_NOT_SENATE_ERROR =
   'Nominations are only available on Senate positions.';
+export const NOMINATIONS_OPEN_DRAFT_ERROR =
+  'Open the position before you open nominations.';
 export const NOMINATIONS_OPEN_PAST_CLOSE_ERROR =
   'The nominations close date has passed. Clear or extend it to open nominations.';
 export const NOMINATIONS_STATUS_CHANGED_ERROR =

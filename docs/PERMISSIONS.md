@@ -111,15 +111,15 @@ Four principals, each derived rather than stored as a single role field:
 
 ## Nominations status lifecycle
 
-Senate positions only. Nominations are open or closed, whatever the position's status; the stored default `draft` reads as closed. Managers and admins have the same rights (`updateNominationsStatus`). No move writes a `PositionStatusEvent` or asks for confirmation.
+Senate positions only. Nominations are open or closed, independently of whether the position is open or closed; a draft position's can't be opened. The stored default `draft` reads as closed. Managers and admins have the same rights (`updateNominationsStatus`). No move writes a `PositionStatusEvent` or asks for confirmation.
 
-| Transition      | Allowed     | Rule                                                                                                                                       |
-| --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| closed → `open` | conditional | Only when `nominationsClosesAt` is null or in the future: "The nominations close date has passed. Clear or extend it to open nominations." |
-| `open` → closed | yes         | Only stops new submissions                                                                                                                 |
-| any → `draft`   | no          | Refused as invalid input                                                                                                                   |
+| Transition      | Allowed     | Rule                                                                                                                                                                                                               |
+| --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| closed → `open` | conditional | Not on a draft ("Open the position before you open nominations."), and only when `nominationsClosesAt` is null or in the future ("The nominations close date has passed. Clear or extend it to open nominations.") |
+| `open` → closed | yes         | Only stops new submissions                                                                                                                                                                                         |
+| any → `draft`   | no          | Refused as invalid input                                                                                                                                                                                           |
 
-Moving the position to `open` also opens its nominations, unless their close date has passed. Closing or unpublishing the position leaves them as they are, so they can stay open longer than the position. There is no nomination open date for now: `nominationsOpensAt` is cleared whenever nominations are opened or their close date is saved.
+Moving the position to `open` also opens its nominations, unless their close date has passed. Closing the position leaves them as they are, so they can stay open longer than the position. Unpublishing it closes them. There is no nomination open date for now: `nominationsOpensAt` is cleared whenever nominations are opened or their close date is saved.
 
 ## What freezes when
 

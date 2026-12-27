@@ -17,6 +17,7 @@ import type { Position, Prisma, User } from '@/prisma/client';
 import {
   ARCHIVED_POSITION_EDIT_ERROR,
   NOMINATIONS_NOT_SENATE_ERROR,
+  NOMINATIONS_OPEN_DRAFT_ERROR,
   NOMINATIONS_OPEN_PAST_CLOSE_ERROR,
   POSITION_CLOSES_AT_PAST_ERROR,
 } from '@/lib/constants';
@@ -106,6 +107,18 @@ describe.each(['manager', 'admin'] as const)(
       expect((await read(position.id)).nominationsStatus).toBe('closed');
     });
 
+    it('refuses opening on a draft position', async () => {
+      const position = await makePosition({
+        status: 'draft',
+        nominationsStatus: 'closed',
+      });
+      actAs(actor());
+      expect(
+        await updateNominationsStatus({ id: position.id, status: 'open' }),
+      ).toEqual({ error: NOMINATIONS_OPEN_DRAFT_ERROR });
+      expect((await read(position.id)).nominationsStatus).toBe('closed');
+    });
+
     it('refuses a move to draft', async () => {
       const position = await makePosition({ nominationsStatus: 'open' });
       actAs(actor());
@@ -138,6 +151,13 @@ describe('opening a position', () => {
     });
     actAs(admin);
     await updatePositionStatus({ id: position.id, status: 'open' });
+    expect((await read(position.id)).nominationsStatus).toBe('closed');
+  });
+
+  it('unpublishing the position closes nominations', async () => {
+    const position = await makePosition({ nominationsStatus: 'open' });
+    actAs(manager);
+    await updatePositionStatus({ id: position.id, status: 'draft' });
     expect((await read(position.id)).nominationsStatus).toBe('closed');
   });
 

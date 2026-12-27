@@ -759,7 +759,7 @@ describe('getNominationAvailability', () => {
     [{}, 'accepting'],
     [{ type: 'standard' }, 'unavailable'],
     [{ status: 'closed' }, 'accepting'],
-    [{ status: 'draft' }, 'accepting'],
+    [{ status: 'draft' }, 'unavailable'],
     [{ nominationsStatus: 'closed' }, 'unavailable'],
     [{ nominationsStatus: 'draft' }, 'unavailable'],
     [{ nominationsOpensAt: future }, 'upcoming'],

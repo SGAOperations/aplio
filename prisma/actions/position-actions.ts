@@ -21,6 +21,7 @@ import { getCurrentUser } from '@/lib/auth/server';
 import {
   ARCHIVED_POSITION_EDIT_ERROR,
   NOMINATIONS_NOT_SENATE_ERROR,
+  NOMINATIONS_OPEN_DRAFT_ERROR,
   NOMINATIONS_OPEN_PAST_CLOSE_ERROR,
   NOMINATIONS_STATUS_CHANGED_ERROR,
   POSITION_CLOSES_AT_ORDER_ERROR,
@@ -380,6 +381,12 @@ export async function updatePositionStatus(
           where: { id, type: 'senate', ...nominationsNotPastClose() },
           data: { nominationsStatus: 'open', nominationsOpensAt: null },
         });
+      // A draft never holds nominations open.
+      if (status === 'draft')
+        await tx.position.updateMany({
+          where: { id, type: 'senate', nominationsStatus: 'open' },
+          data: { nominationsStatus: 'closed' },
+        });
     }
 
     return updateResult.count;
@@ -425,6 +432,8 @@ export async function updateNominationsStatus(
   const isOpening = status === 'open' && from !== 'open';
   const isPastClose = (closesAt: Date | null) =>
     closesAt !== null && closesAt < new Date();
+  if (isOpening && existing.status === 'draft')
+    return { error: NOMINATIONS_OPEN_DRAFT_ERROR };
   if (isOpening && isPastClose(existing.nominationsClosesAt))
     return { error: NOMINATIONS_OPEN_PAST_CLOSE_ERROR };
 
@@ -435,7 +444,9 @@ export async function updateNominationsStatus(
       deletedAt: null,
       type: 'senate',
       nominationsStatus: from,
-      ...(isOpening ? nominationsNotPastClose() : {}),
+      ...(isOpening
+        ? { status: { not: 'draft' }, ...nominationsNotPastClose() }
+        : {}),
     },
     data: {
       nominationsStatus: status,
@@ -447,9 +458,15 @@ export async function updateNominationsStatus(
   if (updateResult.count === 0) {
     const current = await prisma.position.findFirst({
       where: { id, deletedAt: null },
-      select: { nominationsStatus: true, nominationsClosesAt: true },
+      select: {
+        status: true,
+        nominationsStatus: true,
+        nominationsClosesAt: true,
+      },
     });
     if (!current) return { error: 'This position no longer exists.' };
+    if (isOpening && current.status === 'draft')
+      return { error: NOMINATIONS_OPEN_DRAFT_ERROR };
     return {
       error:
         isOpening &&
