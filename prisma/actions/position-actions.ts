@@ -10,7 +10,6 @@ import type {
   Prisma,
   User,
 } from '@/prisma/client';
-import { hasPositionNominations } from '@/prisma/data/nominations';
 import { checkPositionEditable } from '@/prisma/data/positions';
 
 import {
@@ -22,6 +21,7 @@ import { getCurrentUser } from '@/lib/auth/server';
 import {
   ARCHIVED_POSITION_EDIT_ERROR,
   NOMINATIONS_NOT_SENATE_ERROR,
+  NOMINATIONS_OPEN_PAST_CLOSE_ERROR,
   NOMINATIONS_STATUS_CHANGED_ERROR,
   POSITION_CLOSES_AT_ORDER_ERROR,
   POSITION_CLOSES_AT_PAST_ERROR,
@@ -34,7 +34,6 @@ import {
   POSITION_STATUS_VALUES,
   POSITION_UNPUBLISH_BLOCKED_ERROR,
   createPositionFormSchema,
-  getNominationsStatusTransitionError,
   getPositionStatusTransitionError,
   positionDescriptionSchema,
   positionPastDateIssues,
@@ -257,13 +256,18 @@ export async function updatePositionSchedule(
   revalidatePositionSurfaces(id);
 }
 
+const updateNominationsScheduleSchema = z.object({
+  id: z.string().min(1),
+  closesAt: positionScheduleShape.closesAt,
+});
+
 export async function updateNominationsSchedule(
   input: unknown,
 ): Promise<void | { error: string }> {
-  const parsed = updatePositionScheduleSchema.safeParse(input);
-  if (!parsed.success) return { error: scheduleParseError(parsed.error) };
+  const parsed = updateNominationsScheduleSchema.safeParse(input);
+  if (!parsed.success) return { error: 'Invalid input' };
 
-  const { id, opensAt, closesAt } = parsed.data;
+  const { id, closesAt } = parsed.data;
 
   const auth = await authorizePositionEdit(id);
   if ('error' in auth) return auth;
@@ -272,15 +276,12 @@ export async function updateNominationsSchedule(
     return { error: NOMINATIONS_NOT_SENATE_ERROR };
 
   const previous = {
-    opensAt: existing.nominationsOpensAt
-      ? toOrgDayString(existing.nominationsOpensAt)
-      : undefined,
     closesAt: existing.nominationsClosesAt
       ? toOrgDayString(existing.nominationsClosesAt)
       : undefined,
   };
   const pastDateIssues = positionPastDateIssues(
-    { opensAt, closesAt },
+    { closesAt },
     toOrgDayString(new Date()),
     previous,
   );
@@ -290,7 +291,8 @@ export async function updateNominationsSchedule(
   const updateResult = await prisma.position.updateMany({
     where: { id, deletedAt: null, type: 'senate' },
     data: {
-      nominationsOpensAt: opensAt ? orgDayStart(opensAt) : null,
+      // No open date for now, so none is left behind where it can't be seen.
+      nominationsOpensAt: null,
       nominationsClosesAt: closesAt ? orgDayEnd(closesAt) : null,
       updatedById: user.id,
     },
@@ -304,6 +306,13 @@ export async function updateNominationsSchedule(
 const updatePositionStatusSchema = z.object({
   id: z.string().min(1),
   status: z.enum(POSITION_STATUS_VALUES),
+});
+
+const nominationsNotPastClose = (): Prisma.PositionWhereInput => ({
+  OR: [
+    { nominationsClosesAt: null },
+    { nominationsClosesAt: { gt: new Date() } },
+  ],
 });
 
 export async function updatePositionStatus(
@@ -355,7 +364,7 @@ export async function updatePositionStatus(
       data: { status, updatedById: user.id },
     });
 
-    if (updateResult.count === 1 && existing.status !== status)
+    if (updateResult.count === 1 && existing.status !== status) {
       await tx.positionStatusEvent.create({
         data: {
           positionId: id,
@@ -364,6 +373,14 @@ export async function updatePositionStatus(
           changedById: user.id,
         },
       });
+
+      // Opening a position opens its nominations, unless their close date has passed.
+      if (status === 'open')
+        await tx.position.updateMany({
+          where: { id, type: 'senate', ...nominationsNotPastClose() },
+          data: { nominationsStatus: 'open', nominationsOpensAt: null },
+        });
+    }
 
     return updateResult.count;
   });
@@ -385,28 +402,15 @@ export async function updatePositionStatus(
   revalidatePositionSurfaces(id);
 }
 
-function nominationsMoveCondition(
-  from: PositionStatus,
-  to: PositionStatus,
-): Prisma.PositionWhereInput {
-  if (from === to) return {};
-  if (to === 'draft')
-    return { applications: { none: { nominations: { some: {} } } } };
-  if (from === 'draft') return { status: 'open' };
-  if (from === 'closed')
-    return {
-      OR: [
-        { nominationsClosesAt: null },
-        { nominationsClosesAt: { gt: new Date() } },
-      ],
-    };
-  return {};
-}
+const updateNominationsStatusSchema = z.object({
+  id: z.string().min(1),
+  status: z.enum(['open', 'closed']),
+});
 
 export async function updateNominationsStatus(
   input: unknown,
 ): Promise<void | { error: string }> {
-  const parsed = updatePositionStatusSchema.safeParse(input);
+  const parsed = updateNominationsStatusSchema.safeParse(input);
   if (!parsed.success) return { error: 'Invalid input' };
 
   const { id, status } = parsed.data;
@@ -418,50 +422,42 @@ export async function updateNominationsStatus(
     return { error: NOMINATIONS_NOT_SENATE_ERROR };
 
   const from = existing.nominationsStatus;
-  const getTransitionError = async (row: {
-    status: PositionStatus;
-    nominationsClosesAt: Date | null;
-  }) =>
-    getNominationsStatusTransitionError(from, status, {
-      positionOpen: row.status === 'open',
-      closesAtPast:
-        row.nominationsClosesAt !== null &&
-        row.nominationsClosesAt < new Date(),
-      hasNominations: status === 'draft' && (await hasPositionNominations(id)),
-    });
-
-  const transitionError = await getTransitionError(existing);
-  if (transitionError) return { error: transitionError };
+  const isOpening = status === 'open' && from !== 'open';
+  const isPastClose = (closesAt: Date | null) =>
+    closesAt !== null && closesAt < new Date();
+  if (isOpening && isPastClose(existing.nominationsClosesAt))
+    return { error: NOMINATIONS_OPEN_PAST_CLOSE_ERROR };
 
   // The move's condition sits in the where, so a concurrent change can't slip past.
-  const condition = nominationsMoveCondition(from, status);
-
   const updateResult = await prisma.position.updateMany({
     where: {
       id,
       deletedAt: null,
       type: 'senate',
       nominationsStatus: from,
-      ...condition,
+      ...(isOpening ? nominationsNotPastClose() : {}),
     },
-    data: { nominationsStatus: status, updatedById: user.id },
+    data: {
+      nominationsStatus: status,
+      ...(isOpening ? { nominationsOpensAt: null } : {}),
+      updatedById: user.id,
+    },
   });
 
   if (updateResult.count === 0) {
     const current = await prisma.position.findFirst({
       where: { id, deletedAt: null },
-      select: {
-        status: true,
-        nominationsStatus: true,
-        nominationsClosesAt: true,
-      },
+      select: { nominationsStatus: true, nominationsClosesAt: true },
     });
     if (!current) return { error: 'This position no longer exists.' };
-    const currentError =
-      current.nominationsStatus === from
-        ? await getTransitionError(current)
-        : null;
-    return { error: currentError ?? NOMINATIONS_STATUS_CHANGED_ERROR };
+    return {
+      error:
+        isOpening &&
+        current.nominationsStatus === from &&
+        isPastClose(current.nominationsClosesAt)
+          ? NOMINATIONS_OPEN_PAST_CLOSE_ERROR
+          : NOMINATIONS_STATUS_CHANGED_ERROR,
+    };
   }
 
   revalidatePositionSurfaces(id);

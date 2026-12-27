@@ -19,16 +19,6 @@ export async function getNominationsForApplication(
   });
 }
 
-// Soft-deleted applications included.
-export async function hasPositionNominations(
-  positionId: string,
-): Promise<boolean> {
-  const count = await prisma.nomination.count({
-    where: { application: { positionId } },
-  });
-  return count > 0;
-}
-
 function buildNominationWhere(positionId: string, filters: NominationFilters) {
   return {
     application: { positionId, deletedAt: null },

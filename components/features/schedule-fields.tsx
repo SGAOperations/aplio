@@ -43,13 +43,13 @@ interface ScheduleFieldsProps {
   fields: ScheduleFieldConfig[];
   opensAt: string | null;
   closesAt: string | null;
-  isDraft: boolean;
+  isDraft?: boolean;
   save: (value: {
     opensAt?: string;
     closesAt?: string;
   }) => Promise<void | { error: string }>;
   stacked?: boolean;
-  renderNotice: (opensAt: string) => ReactNode;
+  renderNotice?: (opensAt: string) => ReactNode;
 }
 
 // No zodResolver — the pair saves together, so validation runs inside the commit handler instead.
@@ -57,7 +57,7 @@ export function ScheduleFields({
   fields,
   opensAt,
   closesAt,
-  isDraft,
+  isDraft = false,
   save,
   stacked = false,
   renderNotice,
@@ -225,7 +225,9 @@ export function ScheduleFields({
           ))}
         </div>
 
-        <div aria-live="polite">{renderNotice(watchedOpensAt)}</div>
+        {renderNotice && (
+          <div aria-live="polite">{renderNotice(watchedOpensAt)}</div>
+        )}
 
         {statusText && (
           <p

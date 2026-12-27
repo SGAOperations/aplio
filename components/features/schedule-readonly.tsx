@@ -3,7 +3,8 @@ import { cn } from '@/lib/utils';
 import { LocalTime } from '@/components/ui/local-time';
 
 interface ScheduleReadonlyProps {
-  opensAt: Date | null;
+  // Omit to show the close date alone.
+  opensAt?: Date | null;
   closesAt: Date | null;
   stacked?: boolean;
 }
@@ -16,7 +17,7 @@ export function ScheduleReadonly({
   return (
     <dl className={cn('grid gap-4', !stacked && 'md:grid-cols-2')}>
       {[
-        { label: 'Opens', date: opensAt },
+        ...(opensAt === undefined ? [] : [{ label: 'Opens', date: opensAt }]),
         { label: 'Closes', date: closesAt },
       ].map(({ label, date }) => (
         <div key={label} className="min-w-0">

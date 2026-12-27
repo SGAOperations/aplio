@@ -88,20 +88,16 @@ export function PositionStatusBadge({ position }: PositionStatusBadgeProps) {
   );
 }
 
-// Nominations only run while the position is open, so otherwise they read "Closed".
+// Nominations have no draft state to the user, and ignore the position's status.
 export function NominationsStatusBadge({
   position,
 }: {
   position: NominationWindow;
 }) {
-  const { status, nominationsStatus } = position;
   return (
     <PositionStatusBadge
       position={{
-        status:
-          nominationsStatus === 'open' && status !== 'open'
-            ? 'closed'
-            : nominationsStatus,
+        status: position.nominationsStatus === 'open' ? 'open' : 'closed',
         opensAt: position.nominationsOpensAt,
         closesAt: position.nominationsClosesAt,
       }}

@@ -10,21 +10,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   updateNominationsSchedule,
   updateNominationsStatus,
+  updatePositionStatus,
 } from '@/prisma/actions/position-actions';
 import type { Position, Prisma, User } from '@/prisma/client';
 
 import {
   ARCHIVED_POSITION_EDIT_ERROR,
   NOMINATIONS_NOT_SENATE_ERROR,
-  NOMINATIONS_OPEN_REQUIRES_OPEN_POSITION_ERROR,
-  NOMINATIONS_REOPEN_PAST_CLOSE_ERROR,
-  NOMINATIONS_TRANSITION_BLOCKED_ERROR,
-  NOMINATIONS_UNPUBLISH_BLOCKED_ERROR,
-  POSITION_CLOSES_AT_ORDER_ERROR,
-  POSITION_OPENS_AT_ORDER_ERROR,
-  POSITION_OPENS_AT_PAST_ERROR,
+  NOMINATIONS_OPEN_PAST_CLOSE_ERROR,
+  POSITION_CLOSES_AT_PAST_ERROR,
 } from '@/lib/constants';
-import { orgDayEnd, orgDayStart } from '@/lib/dates';
+import { orgDayEnd } from '@/lib/dates';
 import { prisma } from '@/lib/prisma';
 
 let admin: User;
@@ -84,10 +80,13 @@ describe.each(['manager', 'admin'] as const)(
     it.each([
       ['draft', 'open'],
       ['open', 'closed'],
-      ['open', 'draft'],
       ['closed', 'open'],
     ] as const)('allows %s -> %s', async (from, to) => {
-      const position = await makePosition({ nominationsStatus: from });
+      // A closed position: nominations don't depend on its status.
+      const position = await makePosition({
+        status: 'closed',
+        nominationsStatus: from,
+      });
       actAs(actor());
       expect(
         await updateNominationsStatus({ id: position.id, status: to }),
@@ -95,53 +94,60 @@ describe.each(['manager', 'admin'] as const)(
       expect((await read(position.id)).nominationsStatus).toBe(to);
     });
 
-    it.each([
-      [
-        'opening while the position is not open',
-        { status: 'draft', nominationsStatus: 'draft' },
-        'open',
-        NOMINATIONS_OPEN_REQUIRES_OPEN_POSITION_ERROR,
-      ],
-      [
-        'reopening past the close date',
-        { nominationsStatus: 'closed', nominationsClosesAt: PAST },
-        'open',
-        NOMINATIONS_REOPEN_PAST_CLOSE_ERROR,
-      ],
-      [
-        'draft -> closed',
-        { nominationsStatus: 'draft' },
-        'closed',
-        NOMINATIONS_TRANSITION_BLOCKED_ERROR,
-      ],
-      [
-        'closed -> draft',
-        { nominationsStatus: 'closed' },
-        'draft',
-        NOMINATIONS_TRANSITION_BLOCKED_ERROR,
-      ],
-    ] as const)('refuses %s', async (_name, overrides, to, error) => {
-      const position = await makePosition(overrides);
+    it('refuses opening past the close date', async () => {
+      const position = await makePosition({
+        nominationsStatus: 'closed',
+        nominationsClosesAt: PAST,
+      });
       actAs(actor());
       expect(
-        await updateNominationsStatus({ id: position.id, status: to }),
-      ).toEqual({ error });
-      expect((await read(position.id)).nominationsStatus).toBe(
-        overrides.nominationsStatus,
-      );
+        await updateNominationsStatus({ id: position.id, status: 'open' }),
+      ).toEqual({ error: NOMINATIONS_OPEN_PAST_CLOSE_ERROR });
+      expect((await read(position.id)).nominationsStatus).toBe('closed');
     });
 
-    it('refuses back to draft once someone is nominated', async () => {
+    it('refuses a move to draft', async () => {
       const position = await makePosition({ nominationsStatus: 'open' });
-      await nominate(position);
       actAs(actor());
       expect(
         await updateNominationsStatus({ id: position.id, status: 'draft' }),
-      ).toEqual({ error: NOMINATIONS_UNPUBLISH_BLOCKED_ERROR });
+      ).toEqual({ error: 'Invalid input' });
       expect((await read(position.id)).nominationsStatus).toBe('open');
     });
   },
 );
+
+describe('opening a position', () => {
+  it('opens its nominations too', async () => {
+    const position = await makePosition({
+      status: 'draft',
+      nominationsOpensAt: new Date('2999-01-01T12:00:00Z'),
+    });
+    actAs(admin);
+    await updatePositionStatus({ id: position.id, status: 'open' });
+    const row = await read(position.id);
+    expect(row.nominationsStatus).toBe('open');
+    expect(row.nominationsOpensAt).toBeNull();
+  });
+
+  it('leaves nominations closed past their close date', async () => {
+    const position = await makePosition({
+      status: 'closed',
+      nominationsStatus: 'closed',
+      nominationsClosesAt: PAST,
+    });
+    actAs(admin);
+    await updatePositionStatus({ id: position.id, status: 'open' });
+    expect((await read(position.id)).nominationsStatus).toBe('closed');
+  });
+
+  it('closing the position leaves nominations open', async () => {
+    const position = await makePosition({ nominationsStatus: 'open' });
+    actAs(manager);
+    await updatePositionStatus({ id: position.id, status: 'closed' });
+    expect((await read(position.id)).nominationsStatus).toBe('open');
+  });
+});
 
 describe('closing nominations', () => {
   it('changes only the status and leaves nominations and events alone', async () => {
@@ -212,12 +218,11 @@ describe('updateNominationsSchedule', () => {
     expect(
       await updateNominationsSchedule({
         id: position.id,
-        opensAt: '2999-01-01',
         closesAt: '2999-01-01',
       }),
     ).toBeUndefined();
     let row = await read(position.id);
-    expect(row.nominationsOpensAt).toEqual(orgDayStart('2999-01-01'));
+    expect(row.nominationsOpensAt).toBeNull();
     expect(row.nominationsClosesAt).toEqual(orgDayEnd('2999-01-01'));
     expect(row.opensAt).toBeNull();
     expect(row.closesAt).toBeNull();
@@ -228,28 +233,15 @@ describe('updateNominationsSchedule', () => {
     expect(row.nominationsClosesAt).toBeNull();
   });
 
-  it('rejects reversed and newly past dates', async () => {
+  it('rejects a newly past close date', async () => {
     const position = await makePosition();
     actAs(manager);
     expect(
       await updateNominationsSchedule({
         id: position.id,
-        opensAt: '2999-02-01',
-        closesAt: '2999-01-01',
+        closesAt: '2020-01-01',
       }),
-    ).toEqual({
-      error: expect.stringMatching(
-        new RegExp(
-          `${POSITION_OPENS_AT_ORDER_ERROR}|${POSITION_CLOSES_AT_ORDER_ERROR}`,
-        ),
-      ),
-    });
-    expect(
-      await updateNominationsSchedule({
-        id: position.id,
-        opensAt: '2020-01-01',
-      }),
-    ).toEqual({ error: POSITION_OPENS_AT_PAST_ERROR });
-    expect((await read(position.id)).nominationsOpensAt).toBeNull();
+    ).toEqual({ error: POSITION_CLOSES_AT_PAST_ERROR });
+    expect((await read(position.id)).nominationsClosesAt).toBeNull();
   });
 });

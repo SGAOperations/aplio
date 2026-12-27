@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { getPositionApplicationStats } from '@/prisma/data/applications';
-import { hasPositionNominations } from '@/prisma/data/nominations';
 import {
   getPositionDeletionSummary,
   getPositionForEdit,
@@ -87,10 +86,9 @@ export default async function EditPositionPage({
     position.nominationsClosesAt !== null &&
     position.nominationsClosesAt < new Date();
 
-  const [deletionSummary, stats, hasNominations] = await Promise.all([
+  const [deletionSummary, stats] = await Promise.all([
     user.isAdmin ? getPositionDeletionSummary(position.id) : null,
     getPositionApplicationStats([position.id]),
-    isSenate ? hasPositionNominations(position.id) : false,
   ]);
 
   const counts = stats.get(position.id)?.counts ?? {};
@@ -285,13 +283,9 @@ export default async function EditPositionPage({
               {canEdit ? (
                 <PositionNominationsSection
                   positionId={position.id}
-                  positionStatus={position.status}
                   nominationsStatus={position.nominationsStatus}
-                  opensAt={position.nominationsOpensAt}
                   closesAt={position.nominationsClosesAt}
                   closesAtPast={nominationsClosesAtPast}
-                  today={toOrgDayString(new Date())}
-                  hasNominations={hasNominations}
                   requiredNominations={position.requiredNominations}
                   statusBadge={nominationsBadge}
                 />
@@ -299,7 +293,6 @@ export default async function EditPositionPage({
                 <>
                   <div>{nominationsBadge}</div>
                   <ScheduleReadonly
-                    opensAt={position.nominationsOpensAt}
                     closesAt={position.nominationsClosesAt}
                     stacked
                   />

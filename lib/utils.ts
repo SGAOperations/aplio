@@ -390,8 +390,7 @@ export function getNominationAvailability(
   position: NominationWindow,
   now: Date = new Date(),
 ): PositionAvailability {
-  if (position.type !== 'senate' || position.status !== 'open')
-    return 'unavailable';
+  if (position.type !== 'senate') return 'unavailable';
   return getPositionAvailability(
     {
       status: position.nominationsStatus,
@@ -562,7 +561,6 @@ export function isPositionActive(
   // An open-ended nomination window hasn't closed, so the clock hasn't started.
   if (
     position.type === 'senate' &&
-    position.status === 'open' &&
     position.nominationsStatus === 'open' &&
     position.nominationsClosesAt === null
   )
