@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { getPositionApplicationStats } from '@/prisma/data/applications';
+import { hasPositionNominations } from '@/prisma/data/nominations';
 import {
   getPositionDeletionSummary,
   getPositionForEdit,
@@ -12,6 +13,7 @@ import { requireListedManagerOr404 } from '@/lib/auth/guards';
 import {
   POSITION_LIVE_EDIT_WARNING,
   UNRESOLVED_APPLICATION_STATUSES,
+  getRequiredNominationsNote,
 } from '@/lib/constants';
 import { toOrgDayString } from '@/lib/dates';
 import { CONCEPT_ICONS, STATE_ICONS } from '@/lib/icons';
@@ -26,10 +28,16 @@ import { PositionDangerZone } from '@/components/features/position-danger-zone';
 import { PositionDetailsSection } from '@/components/features/position-details-section';
 import { PositionManagersReadonly } from '@/components/features/position-managers-readonly';
 import { PositionManagersSection } from '@/components/features/position-managers-section';
+import { PositionNominationsSection } from '@/components/features/position-nominations-section';
 import { PositionQuestionsReadonly } from '@/components/features/position-questions-readonly';
 import { PositionQuestionsSection } from '@/components/features/position-questions-section';
 import { PositionStatusHeaderActions } from '@/components/features/position-status-header-actions';
-import { PositionStatusBadge } from '@/components/features/status-badge';
+import { ScheduleReadonly } from '@/components/features/schedule-readonly';
+import {
+  NominationsStatusBadge,
+  PositionStatusBadge,
+  SenateBadge,
+} from '@/components/features/status-badge';
 import { PageHeader } from '@/components/layouts/page-header';
 import { LocalTime } from '@/components/ui/local-time';
 import { Markdown } from '@/components/ui/markdown';
@@ -74,9 +82,15 @@ export default async function EditPositionPage({
       : null;
   const draftPastOpenDate = draftPastDate?.label === 'Was scheduled to open';
 
-  const [deletionSummary, stats] = await Promise.all([
+  const isSenate = position.type === 'senate';
+  const nominationsClosesAtPast =
+    position.nominationsClosesAt !== null &&
+    position.nominationsClosesAt < new Date();
+
+  const [deletionSummary, stats, hasNominations] = await Promise.all([
     user.isAdmin ? getPositionDeletionSummary(position.id) : null,
     getPositionApplicationStats([position.id]),
+    isSenate ? hasPositionNominations(position.id) : false,
   ]);
 
   const counts = stats.get(position.id)?.counts ?? {};
@@ -130,6 +144,20 @@ export default async function EditPositionPage({
     </div>
   );
 
+  const availabilityFields = (
+    <PositionAvailabilitySection
+      positionId={position.id}
+      opensAt={position.opensAt ? toOrgDayString(position.opensAt) : null}
+      closesAt={position.closesAt ? toOrgDayString(position.closesAt) : null}
+      status={position.status}
+      today={toOrgDayString(new Date())}
+      isAdmin={user.isAdmin}
+      stacked={isSenate}
+    />
+  );
+
+  const nominationsBadge = <NominationsStatusBadge position={position} />;
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
       <PageHeader
@@ -137,7 +165,12 @@ export default async function EditPositionPage({
         description={canEdit ? 'Edit position' : 'View position'}
         backHref="/manage/positions"
         backLabel="Back to Manage Positions"
-        titleAdornment={<PositionStatusBadge position={position} />}
+        titleAdornment={
+          <>
+            {isSenate && <SenateBadge />}
+            <PositionStatusBadge position={position} />
+          </>
+        }
         actions={
           canEdit ? (
             <PositionStatusHeaderActions
@@ -184,25 +217,14 @@ export default async function EditPositionPage({
 
       <SectionCard title="Details" icon={CONCEPT_ICONS.position} titleAs="h2">
         <div className="flex flex-col gap-4 p-4">
-          {canEdit && availabilityWarnings}
+          {canEdit && !isSenate && availabilityWarnings}
           {canEdit ? (
             <PositionDetailsSection
               positionId={position.id}
               title={position.title}
               description={position.description}
             >
-              <PositionAvailabilitySection
-                positionId={position.id}
-                opensAt={
-                  position.opensAt ? toOrgDayString(position.opensAt) : null
-                }
-                closesAt={
-                  position.closesAt ? toOrgDayString(position.closesAt) : null
-                }
-                status={position.status}
-                today={toOrgDayString(new Date())}
-                isAdmin={user.isAdmin}
-              />
+              {!isSenate && availabilityFields}
             </PositionDetailsSection>
           ) : (
             <>
@@ -210,31 +232,12 @@ export default async function EditPositionPage({
                 <p className="text-muted-foreground text-xs">Title</p>
                 <p className="text-sm font-medium">{position.title}</p>
               </div>
-              <dl className="grid gap-4 md:grid-cols-2">
-                <div className="min-w-0">
-                  <dt className="text-muted-foreground text-xs">Opens</dt>
-                  <dd className="text-sm">
-                    {position.opensAt ? (
-                      <LocalTime date={position.opensAt} precision="datetime" />
-                    ) : (
-                      <span className="text-muted-foreground">Not set</span>
-                    )}
-                  </dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="text-muted-foreground text-xs">Closes</dt>
-                  <dd className="text-sm">
-                    {position.closesAt ? (
-                      <LocalTime
-                        date={position.closesAt}
-                        precision="datetime"
-                      />
-                    ) : (
-                      <span className="text-muted-foreground">Not set</span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
+              {!isSenate && (
+                <ScheduleReadonly
+                  opensAt={position.opensAt}
+                  closesAt={position.closesAt}
+                />
+              )}
               <div>
                 <p className="text-muted-foreground text-xs">Description</p>
                 {position.description ? (
@@ -249,6 +252,66 @@ export default async function EditPositionPage({
           )}
         </div>
       </SectionCard>
+
+      {isSenate && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <SectionCard
+            title="Availability"
+            icon={CONCEPT_ICONS.deadline}
+            titleAs="h2"
+          >
+            <div className="flex flex-col gap-4 p-4">
+              {canEdit ? (
+                <>
+                  {availabilityWarnings}
+                  {availabilityFields}
+                </>
+              ) : (
+                <ScheduleReadonly
+                  opensAt={position.opensAt}
+                  closesAt={position.closesAt}
+                  stacked
+                />
+              )}
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title="Nominations"
+            icon={CONCEPT_ICONS.nomination}
+            titleAs="h2"
+          >
+            <div className="flex flex-col gap-4 p-4">
+              {canEdit ? (
+                <PositionNominationsSection
+                  positionId={position.id}
+                  positionStatus={position.status}
+                  nominationsStatus={position.nominationsStatus}
+                  opensAt={position.nominationsOpensAt}
+                  closesAt={position.nominationsClosesAt}
+                  closesAtPast={nominationsClosesAtPast}
+                  today={toOrgDayString(new Date())}
+                  hasNominations={hasNominations}
+                  requiredNominations={position.requiredNominations}
+                  statusBadge={nominationsBadge}
+                />
+              ) : (
+                <>
+                  <div>{nominationsBadge}</div>
+                  <ScheduleReadonly
+                    opensAt={position.nominationsOpensAt}
+                    closesAt={position.nominationsClosesAt}
+                    stacked
+                  />
+                  <p className="text-muted-foreground text-xs">
+                    {getRequiredNominationsNote(position.requiredNominations)}
+                  </p>
+                </>
+              )}
+            </div>
+          </SectionCard>
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <SectionCard title="Managers" icon={CONCEPT_ICONS.user} titleAs="h2">

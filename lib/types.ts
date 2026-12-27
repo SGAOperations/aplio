@@ -86,7 +86,9 @@ export type PositionForEdit = Prisma.PositionGetPayload<{
     updatedAt: true;
     type: true;
     nominationsStatus: true;
+    nominationsOpensAt: true;
     nominationsClosesAt: true;
+    requiredNominations: true;
     managers: { select: { id: true; name: true; email: true } };
   };
 }> & {

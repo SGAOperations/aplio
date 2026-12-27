@@ -79,6 +79,7 @@ function PositionGroup({
               <PositionSearchItem key={position.id} id={position.id}>
                 <PositionCard
                   position={position}
+                  isSenate={position.type === 'senate'}
                   canManage={true}
                   isAuthenticated={true}
                   applicationStats={statsByPosition.get(position.id)}
@@ -168,6 +169,7 @@ export function ManagedPositionsSection({
                         <PositionSearchItem key={position.id} id={position.id}>
                           <PositionCard
                             position={position}
+                            isSenate={position.type === 'senate'}
                             canManage={true}
                             isAuthenticated={true}
                             applicationStats={statsByPosition.get(position.id)}

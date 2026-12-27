@@ -18,6 +18,7 @@ import { PositionDateLine } from '@/components/features/position-date-line';
 import {
   ApplicationStatusBadge,
   PositionStatusBadge,
+  SenateBadge,
 } from '@/components/features/status-badge';
 import type { BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,7 @@ interface PositionCardProps {
   isAuthenticated?: boolean;
   applicationStats?: PositionApplicationStats;
   myApplication?: MyPositionApplication;
+  isSenate?: boolean;
 }
 
 interface PositionStatClusterProps {
@@ -139,6 +141,7 @@ export function PositionCard({
   isAuthenticated = false,
   applicationStats,
   myApplication,
+  isSenate = false,
 }: PositionCardProps) {
   const availability = getPositionAvailability(position);
   const isAccepting = availability === 'accepting';
@@ -187,7 +190,10 @@ export function PositionCard({
                   </div>
                 )}
               </div>
-              <PositionStatusBadge position={position} />
+              <div className="flex items-center gap-2">
+                {isSenate && <SenateBadge />}
+                <PositionStatusBadge position={position} />
+              </div>
             </div>
             <PositionDateLine position={position} className="mt-1" />
           </CardHeader>

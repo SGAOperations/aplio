@@ -18,7 +18,7 @@ import {
 import { ACTION_ICONS } from '@/lib/icons';
 import { isError } from '@/lib/utils';
 
-import { DisabledActionTooltip } from '@/components/features/disabled-action-tooltip';
+import { GatedActionButton } from '@/components/features/gated-action-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -35,37 +35,6 @@ interface PositionStatusHeaderActionsProps {
   hasApplications: boolean;
   closesAtPast: boolean;
   unresolvedApplicationCount: number;
-}
-
-// Shared by the closed->open and draft->open cases: each has exactly one
-// possible target, so it always renders, disabled with a tooltip if illegal.
-function GatedActionButton({
-  label,
-  disabled,
-  disabledReason,
-  pending,
-  onClick,
-}: {
-  label: string;
-  disabled: boolean;
-  disabledReason: string | null;
-  pending: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <DisabledActionTooltip reason={disabledReason}>
-      <Button
-        variant="default"
-        size="sm"
-        className="min-h-11 sm:min-h-9"
-        disabled={disabled}
-        onClick={onClick}
-      >
-        {pending && <ACTION_ICONS.pending className="animate-spin" />}
-        {label}
-      </Button>
-    </DisabledActionTooltip>
-  );
 }
 
 export function PositionStatusHeaderActions({

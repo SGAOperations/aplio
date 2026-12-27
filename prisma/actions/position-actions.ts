@@ -4,7 +4,13 @@ import { revalidatePath } from 'next/cache';
 
 import { z } from 'zod/v4';
 
-import type { PositionStatus, User } from '@/prisma/client';
+import type {
+  PositionStatus,
+  PositionType,
+  Prisma,
+  User,
+} from '@/prisma/client';
+import { hasPositionNominations } from '@/prisma/data/nominations';
 import { checkPositionEditable } from '@/prisma/data/positions';
 
 import {
@@ -15,6 +21,8 @@ import {
 import { getCurrentUser } from '@/lib/auth/server';
 import {
   ARCHIVED_POSITION_EDIT_ERROR,
+  NOMINATIONS_NOT_SENATE_ERROR,
+  NOMINATIONS_STATUS_CHANGED_ERROR,
   POSITION_CLOSES_AT_ORDER_ERROR,
   POSITION_CLOSES_AT_PAST_ERROR,
   POSITION_DELETE_BLOCKED_ERROR,
@@ -26,6 +34,7 @@ import {
   POSITION_STATUS_VALUES,
   POSITION_UNPUBLISH_BLOCKED_ERROR,
   createPositionFormSchema,
+  getNominationsStatusTransitionError,
   getPositionStatusTransitionError,
   positionDescriptionSchema,
   positionPastDateIssues,
@@ -102,6 +111,10 @@ type PositionEditRow = {
   status: PositionStatus;
   opensAt: Date | null;
   closesAt: Date | null;
+  type: PositionType;
+  nominationsStatus: PositionStatus;
+  nominationsOpensAt: Date | null;
+  nominationsClosesAt: Date | null;
 };
 
 // Existence check runs before the access guard so a stale link gives an actionable message.
@@ -113,7 +126,16 @@ async function authorizePositionEdit(
 
   const existing = await prisma.position.findFirst({
     where: { id, deletedAt: null },
-    select: { id: true, status: true, opensAt: true, closesAt: true },
+    select: {
+      id: true,
+      status: true,
+      opensAt: true,
+      closesAt: true,
+      type: true,
+      nominationsStatus: true,
+      nominationsOpensAt: true,
+      nominationsClosesAt: true,
+    },
   });
   if (!existing) return { error: 'This position no longer exists.' };
 
@@ -235,6 +257,50 @@ export async function updatePositionSchedule(
   revalidatePositionSurfaces(id);
 }
 
+export async function updateNominationsSchedule(
+  input: unknown,
+): Promise<void | { error: string }> {
+  const parsed = updatePositionScheduleSchema.safeParse(input);
+  if (!parsed.success) return { error: scheduleParseError(parsed.error) };
+
+  const { id, opensAt, closesAt } = parsed.data;
+
+  const auth = await authorizePositionEdit(id);
+  if ('error' in auth) return auth;
+  const { position: existing, user } = auth;
+  if (existing.type !== 'senate')
+    return { error: NOMINATIONS_NOT_SENATE_ERROR };
+
+  const previous = {
+    opensAt: existing.nominationsOpensAt
+      ? toOrgDayString(existing.nominationsOpensAt)
+      : undefined,
+    closesAt: existing.nominationsClosesAt
+      ? toOrgDayString(existing.nominationsClosesAt)
+      : undefined,
+  };
+  const pastDateIssues = positionPastDateIssues(
+    { opensAt, closesAt },
+    toOrgDayString(new Date()),
+    previous,
+  );
+  if (pastDateIssues.length > 0)
+    return { error: pastDateIssues[0]?.message ?? 'Invalid input' };
+
+  const updateResult = await prisma.position.updateMany({
+    where: { id, deletedAt: null, type: 'senate' },
+    data: {
+      nominationsOpensAt: opensAt ? orgDayStart(opensAt) : null,
+      nominationsClosesAt: closesAt ? orgDayEnd(closesAt) : null,
+      updatedById: user.id,
+    },
+  });
+  if (updateResult.count === 0)
+    return { error: 'This position no longer exists.' };
+
+  revalidatePositionSurfaces(id);
+}
+
 const updatePositionStatusSchema = z.object({
   id: z.string().min(1),
   status: z.enum(POSITION_STATUS_VALUES),
@@ -314,6 +380,84 @@ export async function updatePositionStatus(
           ? POSITION_STATUS_CHANGED_ERROR
           : POSITION_UNPUBLISH_BLOCKED_ERROR,
     };
+  }
+
+  revalidatePositionSurfaces(id);
+}
+
+export async function updateNominationsStatus(
+  input: unknown,
+): Promise<void | { error: string }> {
+  const parsed = updatePositionStatusSchema.safeParse(input);
+  if (!parsed.success) return { error: 'Invalid input' };
+
+  const { id, status } = parsed.data;
+
+  const auth = await authorizePositionEdit(id);
+  if ('error' in auth) return auth;
+  const { position: existing, user } = auth;
+  if (existing.type !== 'senate')
+    return { error: NOMINATIONS_NOT_SENATE_ERROR };
+
+  const from = existing.nominationsStatus;
+  const getTransitionError = async (row: {
+    status: PositionStatus;
+    nominationsClosesAt: Date | null;
+  }) =>
+    getNominationsStatusTransitionError(from, status, {
+      positionOpen: row.status === 'open',
+      closesAtPast:
+        row.nominationsClosesAt !== null &&
+        row.nominationsClosesAt < new Date(),
+      hasNominations: status === 'draft' && (await hasPositionNominations(id)),
+    });
+
+  const transitionError = await getTransitionError(existing);
+  if (transitionError) return { error: transitionError };
+
+  // The move's condition sits in the where, so a concurrent change can't slip past.
+  const condition: Prisma.PositionWhereInput =
+    from === status
+      ? {}
+      : status === 'draft'
+        ? { applications: { none: { nominations: { some: {} } } } }
+        : from === 'draft'
+          ? { status: 'open' }
+          : from === 'closed'
+            ? {
+                OR: [
+                  { nominationsClosesAt: null },
+                  { nominationsClosesAt: { gt: new Date() } },
+                ],
+              }
+            : {};
+
+  const updateResult = await prisma.position.updateMany({
+    where: {
+      id,
+      deletedAt: null,
+      type: 'senate',
+      nominationsStatus: from,
+      ...condition,
+    },
+    data: { nominationsStatus: status, updatedById: user.id },
+  });
+
+  if (updateResult.count === 0) {
+    const current = await prisma.position.findFirst({
+      where: { id, deletedAt: null },
+      select: {
+        status: true,
+        nominationsStatus: true,
+        nominationsClosesAt: true,
+      },
+    });
+    if (!current) return { error: 'This position no longer exists.' };
+    const currentError =
+      current.nominationsStatus === from
+        ? await getTransitionError(current)
+        : null;
+    return { error: currentError ?? NOMINATIONS_STATUS_CHANGED_ERROR };
   }
 
   revalidatePositionSurfaces(id);

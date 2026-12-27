@@ -1038,6 +1038,72 @@ export const POSITION_TRANSITION_ACTIONS: Record<
   },
 };
 
+export const NOMINATIONS_NOT_SENATE_ERROR =
+  'Nominations are only available on Senate positions.';
+export const NOMINATIONS_OPEN_REQUIRES_OPEN_POSITION_ERROR =
+  'Open the position before you open nominations.';
+export const NOMINATIONS_REOPEN_PAST_CLOSE_ERROR =
+  'The nominations close date has passed. Clear or extend it to reopen nominations.';
+export const NOMINATIONS_UNPUBLISH_BLOCKED_ERROR =
+  "Nominations can't go back to draft once someone has been nominated. Close them instead.";
+export const NOMINATIONS_TRANSITION_BLOCKED_ERROR =
+  "Nominations can't move to that status.";
+export const NOMINATIONS_STATUS_CHANGED_ERROR =
+  'The nominations status just changed. Refresh and try again.';
+export const NOMINATIONS_POSITION_NOT_OPEN_WARNING =
+  'Nobody can submit a nomination until this position is open.';
+
+export function getRequiredNominationsNote(required: number | null): string {
+  const count =
+    required === null ? 'Required count not set' : `${required} required`;
+  return `${count} · set by an admin in the database`;
+}
+
+// Same graph as position status; the conditions differ.
+export function getNominationsStatusTransitionError(
+  from: PositionStatus,
+  to: PositionStatus,
+  ctx: {
+    positionOpen: boolean;
+    closesAtPast: boolean;
+    hasNominations: boolean;
+  },
+): string | null {
+  if (from === to) return null;
+  if (
+    !(POSITION_STATUS_TRANSITIONS[from] as readonly PositionStatus[]).includes(
+      to,
+    )
+  )
+    return NOMINATIONS_TRANSITION_BLOCKED_ERROR;
+  if (from === 'draft' && !ctx.positionOpen)
+    return NOMINATIONS_OPEN_REQUIRES_OPEN_POSITION_ERROR;
+  if (from === 'closed' && ctx.closesAtPast)
+    return NOMINATIONS_REOPEN_PAST_CLOSE_ERROR;
+  if (to === 'draft' && ctx.hasNominations)
+    return NOMINATIONS_UNPUBLISH_BLOCKED_ERROR;
+  return null;
+}
+
+export const NOMINATIONS_TRANSITION_ACTIONS: Record<
+  PositionStatus,
+  Partial<Record<PositionStatus, { label: string; successToast: string }>>
+> = {
+  draft: {
+    open: { label: 'Open nominations', successToast: 'Nominations opened' },
+  },
+  open: {
+    closed: { label: 'Close nominations', successToast: 'Nominations closed' },
+    draft: {
+      label: 'Back to draft',
+      successToast: 'Nominations moved back to draft',
+    },
+  },
+  closed: {
+    open: { label: 'Reopen nominations', successToast: 'Nominations reopened' },
+  },
+};
+
 export const POSITION_DESCRIPTION_MAX_LENGTH = 10000;
 export const MARKDOWN_GUIDE_URL = 'https://www.markdownguide.org/basic-syntax/';
 

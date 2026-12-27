@@ -16,7 +16,7 @@ import {
   POSITION_AVAILABILITY_ICONS,
   POSITION_STATUS_ICONS,
 } from '@/lib/icons';
-import type { PositionWindow } from '@/lib/types';
+import type { NominationWindow, PositionWindow } from '@/lib/types';
 import { getPositionAvailability } from '@/lib/utils';
 
 import { Badge } from '@/components/ui/badge';
@@ -86,4 +86,29 @@ export function PositionStatusBadge({ position }: PositionStatusBadgeProps) {
       {label}
     </Badge>
   );
+}
+
+// Nominations only run while the position is open, so otherwise they read "Closed".
+export function NominationsStatusBadge({
+  position,
+}: {
+  position: NominationWindow;
+}) {
+  const { status, nominationsStatus } = position;
+  return (
+    <PositionStatusBadge
+      position={{
+        status:
+          nominationsStatus === 'open' && status !== 'open'
+            ? 'closed'
+            : nominationsStatus,
+        opensAt: position.nominationsOpensAt,
+        closesAt: position.nominationsClosesAt,
+      }}
+    />
+  );
+}
+
+export function SenateBadge() {
+  return <Badge variant="secondary">Senate</Badge>;
 }
