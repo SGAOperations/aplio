@@ -8,7 +8,6 @@ const pastPosition = {
   opensAt: null,
   closesAt: new Date(NOW.getTime() - 5 * 24 * 60 * 60 * 1000),
 };
-// Manually closed with a future scheduled deadline — the reported bug.
 const manuallyClosedPosition = {
   status: 'closed' as const,
   opensAt: null,

@@ -147,7 +147,7 @@ Anyone not signed in. The only routes they can use are `/positions`, `/positions
   - Position is a `draft` (viewed by one of its managers) → no Copy link button; a copied link would 404 for anyone else.
   - Clipboard write blocked or denied → a dialog opens with the link in a pre-selected read-only field to copy by hand; no toast alongside it.
   - No description → "No description yet."
-  - Window not open yet → the date under the title reads **Opens <date>**; already closed → **Closed <date>**. No Apply button in either case.
+  - Window not open yet → the date under the title reads **Opens <date>**; close date passed on an open position → **Closed <date>**; manually closed → **Closed**, with no date. No Apply button in any of these cases.
   - A `draft` visible to its managers shows its planned window in future tense — **Opens <date>** or **Closes <date>**, never "Closed" — since a draft's dates are a plan, not a deadline. Once that date has passed, the line reads **Was scheduled to open <date>** or **Was scheduled to close <date>** in the warning treatment instead, and the draft callout below gains a line naming the missed date.
 - **End state** — read-only.
 
