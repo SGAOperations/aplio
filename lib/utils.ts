@@ -25,6 +25,7 @@ import type {
   ApplicationViewMode,
   DeadlineInfo,
   ManagedPositionRow,
+  NominationWindow,
   PositionActivity,
   PositionAvailability,
   PositionDateInfo,
@@ -385,6 +386,22 @@ export function getPositionAvailability(
   return 'accepting';
 }
 
+export function getNominationAvailability(
+  position: NominationWindow,
+  now: Date = new Date(),
+): PositionAvailability {
+  if (position.type !== 'senate' || position.status !== 'open')
+    return 'unavailable';
+  return getPositionAvailability(
+    {
+      status: position.nominationsStatus,
+      opensAt: position.nominationsOpensAt,
+      closesAt: position.nominationsClosesAt,
+    },
+    now,
+  );
+}
+
 export function isAcceptingApplications(
   position: PositionWindow,
   now?: Date,
@@ -530,6 +547,8 @@ export function getDeadlineInfo(
  * been closed for at least MANAGED_POSITIONS_WINDOW_DAYS AND no application
  * status has changed in that same window — an unresolved application only
  * keeps a position active while it's still being worked.
+ *
+ * Senate: clock from max(appClose, nomClose); nomination decision (reviewedAt) counts as activity.
  */
 export function isPositionActive(
   position: PositionActivity,
@@ -540,16 +559,31 @@ export function isPositionActive(
     getPositionAvailability(position, now) === 'closed_by_date';
   if (!isClosed) return true;
 
+  // An open-ended nomination window hasn't closed, so the clock hasn't started.
+  if (
+    position.type === 'senate' &&
+    position.status === 'open' &&
+    position.nominationsStatus === 'open' &&
+    position.nominationsClosesAt === null
+  )
+    return true;
+
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - MANAGED_POSITIONS_WINDOW_DAYS);
 
-  const closedSince = position.closesAt ?? position.updatedAt;
-  if (closedSince >= cutoff) return true;
+  const activity = [
+    position.closesAt ?? position.updatedAt,
+    position.lastStatusChangeAt,
+  ];
+  // A manually closed nomination window has no close date, so updatedAt approximates it.
+  if (position.type === 'senate')
+    activity.push(
+      position.nominationsClosesAt ??
+        (position.nominationsStatus === 'closed' ? position.updatedAt : null),
+      position.lastNominationDecisionAt,
+    );
 
-  return (
-    position.lastStatusChangeAt !== null &&
-    position.lastStatusChangeAt >= cutoff
-  );
+  return activity.some((date) => date !== null && date >= cutoff);
 }
 
 // A null date always sorts last, regardless of direction.

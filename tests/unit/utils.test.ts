@@ -7,6 +7,7 @@ import {
 import type {
   AnswerQuestion,
   ManagedPositionRow,
+  NominationWindow,
   PositionActivity,
 } from '@/lib/types';
 import {
@@ -31,6 +32,7 @@ import {
   getEmailLogOccurredAt,
   getEmailLogTimestamp,
   getFirstName,
+  getNominationAvailability,
   getPaginationBounds,
   getPaginationRange,
   getPositionAvailability,
@@ -519,9 +521,24 @@ describe('isOpenPastCloseDate', () => {
   });
 });
 
+// Shared standard-position defaults for PositionActivity.
+const STANDARD: Pick<
+  PositionActivity,
+  | 'type'
+  | 'nominationsStatus'
+  | 'nominationsClosesAt'
+  | 'lastNominationDecisionAt'
+> = {
+  type: 'standard',
+  nominationsStatus: 'draft',
+  nominationsClosesAt: null,
+  lastNominationDecisionAt: null,
+};
+
 describe('isPositionActive', () => {
   it('is active when open, regardless of activity', () => {
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'open',
       opensAt: null,
       closesAt: null,
@@ -535,6 +552,7 @@ describe('isPositionActive', () => {
     const closesAt = new Date(NOW);
     closesAt.setDate(closesAt.getDate() - 10);
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -550,6 +568,7 @@ describe('isPositionActive', () => {
     const lastStatusChangeAt = new Date(NOW);
     lastStatusChangeAt.setDate(lastStatusChangeAt.getDate() - 7);
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -569,6 +588,7 @@ describe('isPositionActive', () => {
       lastStatusChangeAt.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 5),
     );
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -582,6 +602,7 @@ describe('isPositionActive', () => {
     const closesAt = new Date(NOW);
     closesAt.setDate(closesAt.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 10));
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -595,6 +616,7 @@ describe('isPositionActive', () => {
     const cutoff = new Date(NOW);
     cutoff.setDate(cutoff.getDate() - MANAGED_POSITIONS_WINDOW_DAYS);
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt: cutoff,
@@ -610,6 +632,7 @@ describe('isPositionActive', () => {
     const cutoff = new Date(NOW);
     cutoff.setDate(cutoff.getDate() - MANAGED_POSITIONS_WINDOW_DAYS);
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -623,6 +646,7 @@ describe('isPositionActive', () => {
     const recentUpdatedAt = new Date(NOW);
     recentUpdatedAt.setDate(recentUpdatedAt.getDate() - 10);
     const activePosition: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt: null,
@@ -636,6 +660,7 @@ describe('isPositionActive', () => {
       staleUpdatedAt.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 10),
     );
     const archivedPosition: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt: null,
@@ -649,6 +674,7 @@ describe('isPositionActive', () => {
     const closesAt = new Date(NOW);
     closesAt.setDate(closesAt.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 10));
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'open',
       opensAt: null,
       closesAt,
@@ -665,6 +691,7 @@ describe('isPositionActive', () => {
     const closesAt = new Date(NOW);
     closesAt.setDate(closesAt.getDate() - (MANAGED_POSITIONS_WINDOW_DAYS + 10));
     const position: PositionActivity = {
+      ...STANDARD,
       status: 'closed',
       opensAt: null,
       closesAt,
@@ -672,6 +699,72 @@ describe('isPositionActive', () => {
       lastStatusChangeAt: null,
     };
     expect(isPositionActive(position, NOW)).toBe(false);
+  });
+
+  it.each([
+    {
+      label: 'recent nomination close',
+      close: 5,
+      decision: null,
+      active: true,
+    },
+    { label: 'recent decision', close: 100, decision: 7, active: true },
+    { label: 'all stale', close: 100, decision: null, active: false },
+  ])('senate with $label: active $active', ({ close, decision, active }) => {
+    const daysAgo = (days: number) =>
+      new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000);
+    const position: PositionActivity = {
+      type: 'senate',
+      status: 'closed',
+      opensAt: null,
+      closesAt: daysAgo(100),
+      updatedAt: daysAgo(100),
+      nominationsStatus: 'closed',
+      nominationsClosesAt: daysAgo(close),
+      lastStatusChangeAt: null,
+      lastNominationDecisionAt: decision === null ? null : daysAgo(decision),
+    };
+    expect(isPositionActive(position, NOW)).toBe(active);
+  });
+
+  it('keeps a senate position with open-ended nominations active', () => {
+    const longAgo = new Date(0);
+    const position: PositionActivity = {
+      ...STANDARD,
+      type: 'senate',
+      status: 'open',
+      opensAt: null,
+      closesAt: longAgo,
+      updatedAt: longAgo,
+      lastStatusChangeAt: null,
+      nominationsStatus: 'open',
+    };
+    expect(isPositionActive(position, NOW)).toBe(true);
+  });
+});
+
+describe('getNominationAvailability', () => {
+  const open: NominationWindow = {
+    type: 'senate',
+    status: 'open',
+    nominationsStatus: 'open',
+    nominationsOpensAt: null,
+    nominationsClosesAt: null,
+  };
+  const past = new Date(NOW.getTime() - 1);
+  const future = new Date(NOW.getTime() + 1);
+
+  it.each<[Partial<NominationWindow>, string]>([
+    [{}, 'accepting'],
+    [{ type: 'standard' }, 'unavailable'],
+    [{ status: 'closed' }, 'unavailable'],
+    [{ nominationsStatus: 'draft' }, 'unavailable'],
+    [{ nominationsOpensAt: future }, 'upcoming'],
+    [{ nominationsClosesAt: past }, 'closed_by_date'],
+  ])('with %o is %s', (overrides, expected) => {
+    expect(getNominationAvailability({ ...open, ...overrides }, NOW)).toBe(
+      expected,
+    );
   });
 });
 

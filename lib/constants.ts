@@ -1385,3 +1385,15 @@ export const APLIO_ADMIN_POSITIONS = [
   'executive-vice-president',
   'vice-president-of-operational-affairs',
 ] as const;
+
+// Senate nomination form college choices, verbatim from SenatePath.
+export const SENATE_COLLEGES = [
+  'College of Arts, Media and Design',
+  "D'Amore-McKim School of Business",
+  'Khoury College of Computer Sciences',
+  'College of Engineering',
+  'Bouvé College of Health Sciences',
+  'College of Science',
+  'College of Social Sciences and Humanities',
+  'Explore Program',
+] as const;

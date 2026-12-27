@@ -168,6 +168,15 @@ export async function cleanupFixtures(): Promise<void> {
     where: { OR: [{ user: testUser }, { globalQuestion: testGlobalQuestion }] },
   });
 
+  await prisma.nomination.deleteMany({
+    where: {
+      OR: [
+        { application: { user: testUser } },
+        { application: { position: testPosition } },
+      ],
+    },
+  });
+
   await prisma.applicationStatusEvent.deleteMany({
     where: {
       OR: [
