@@ -33,7 +33,7 @@ const NOMINATION_FIELDS: ScheduleFieldConfig[] = [
   {
     name: 'opensAt',
     label: 'Opens At',
-    clearLabel: 'Clear open date',
+    clearLabel: 'Clear nomination open date',
     setDescription: 'Nominations open at 12:00 AM Eastern on this day.',
     draftSetDescription:
       'Once nominations are open, they start at 12:00 AM Eastern on this day.',
@@ -43,7 +43,7 @@ const NOMINATION_FIELDS: ScheduleFieldConfig[] = [
   {
     name: 'closesAt',
     label: 'Closes At',
-    clearLabel: 'Clear close date',
+    clearLabel: 'Clear nomination close date',
     setDescription: 'Nominations close at 11:59 PM Eastern on this day.',
     emptyDescription:
       'No close date — nominations stay open until you close them.',

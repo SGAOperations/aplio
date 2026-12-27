@@ -385,6 +385,24 @@ export async function updatePositionStatus(
   revalidatePositionSurfaces(id);
 }
 
+function nominationsMoveCondition(
+  from: PositionStatus,
+  to: PositionStatus,
+): Prisma.PositionWhereInput {
+  if (from === to) return {};
+  if (to === 'draft')
+    return { applications: { none: { nominations: { some: {} } } } };
+  if (from === 'draft') return { status: 'open' };
+  if (from === 'closed')
+    return {
+      OR: [
+        { nominationsClosesAt: null },
+        { nominationsClosesAt: { gt: new Date() } },
+      ],
+    };
+  return {};
+}
+
 export async function updateNominationsStatus(
   input: unknown,
 ): Promise<void | { error: string }> {
@@ -416,21 +434,7 @@ export async function updateNominationsStatus(
   if (transitionError) return { error: transitionError };
 
   // The move's condition sits in the where, so a concurrent change can't slip past.
-  const condition: Prisma.PositionWhereInput =
-    from === status
-      ? {}
-      : status === 'draft'
-        ? { applications: { none: { nominations: { some: {} } } } }
-        : from === 'draft'
-          ? { status: 'open' }
-          : from === 'closed'
-            ? {
-                OR: [
-                  { nominationsClosesAt: null },
-                  { nominationsClosesAt: { gt: new Date() } },
-                ],
-              }
-            : {};
+  const condition = nominationsMoveCondition(from, status);
 
   const updateResult = await prisma.position.updateMany({
     where: {
