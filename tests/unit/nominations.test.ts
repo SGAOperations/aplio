@@ -1,7 +1,112 @@
 import { describe, expect, it } from 'vitest';
 
-import { countNominations } from '@/lib/nominations';
-import type { NominationCountRow } from '@/lib/types';
+import { nominationSchema } from '@/lib/constants';
+import { countNominations, getNominationPhase } from '@/lib/nominations';
+import type { NominationCountRow, NominationPosition } from '@/lib/types';
+
+const NOW = new Date('2026-03-10T12:00:00Z');
+const PAST = new Date('2026-03-01T12:00:00Z');
+const LONG_PAST = new Date('2025-01-01T12:00:00Z');
+const FUTURE = new Date('2026-04-01T12:00:00Z');
+
+const VALID = {
+  positionId: 'position',
+  applicationId: 'application',
+  fullName: ' Nia Nominator ',
+  email: ' Nia@Northeastern.edu ',
+  college: 'College of Science',
+  major: 'Biology',
+  constituencyType: 'academic',
+  constituency: '',
+};
+
+function position(
+  overrides: Partial<NominationPosition> = {},
+): NominationPosition {
+  return {
+    id: 'position',
+    title: 'Senator',
+    type: 'senate',
+    status: 'open',
+    opensAt: null,
+    closesAt: null,
+    nominationsStatus: 'open',
+    nominationsOpensAt: null,
+    nominationsClosesAt: null,
+    updatedAt: NOW,
+    lastStatusChangeAt: null,
+    lastNominationDecisionAt: null,
+    ...overrides,
+  };
+}
+
+function messages(input: Record<string, unknown>): string[] {
+  const result = nominationSchema.safeParse(input);
+  return result.success ? [] : result.error.issues.map((i) => i.message);
+}
+
+describe('nominationSchema', () => {
+  it('trims the name and lowercases the email', () => {
+    expect(nominationSchema.parse(VALID)).toMatchObject({
+      fullName: 'Nia Nominator',
+      email: 'nia@northeastern.edu',
+    });
+  });
+
+  it('refuses another domain', () => {
+    expect(messages({ ...VALID, email: 'nia@neu.edu' })).toEqual([
+      'Use your @northeastern.edu email.',
+    ]);
+  });
+
+  it('requires a community name only for community', () => {
+    expect(messages({ ...VALID, constituencyType: 'community' })).toEqual([
+      'Name the community you share.',
+    ]);
+  });
+
+  it('reports the community error beside other field errors', () => {
+    expect(
+      messages({
+        ...VALID,
+        applicationId: '',
+        major: '',
+        constituencyType: 'community',
+      }),
+    ).toEqual([
+      'Choose a candidate.',
+      'Enter your major.',
+      'Name the community you share.',
+    ]);
+  });
+});
+
+describe('getNominationPhase', () => {
+  it.each([
+    ['accepting', {}],
+    ['upcoming', { nominationsOpensAt: FUTURE }],
+    ['not_open', { nominationsStatus: 'draft' }],
+    ['closed', { nominationsStatus: 'closed' }],
+    ['closed', { nominationsClosesAt: PAST }],
+    ['closed', { status: 'closed' }],
+    [
+      'closed',
+      {
+        status: 'closed',
+        nominationsStatus: 'draft',
+        closesAt: LONG_PAST,
+        updatedAt: LONG_PAST,
+      },
+    ],
+    // Archived, though nominations would otherwise read as not opened.
+    [
+      'closed',
+      { nominationsStatus: 'draft', closesAt: LONG_PAST, updatedAt: LONG_PAST },
+    ],
+  ] as const)('is %s for %o', (phase, overrides) => {
+    expect(getNominationPhase(position(overrides), NOW)).toBe(phase);
+  });
+});
 
 function rows(
   count: number,

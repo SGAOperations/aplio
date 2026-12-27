@@ -2,13 +2,39 @@ import 'server-only';
 
 import type { Nomination } from '@/prisma/client';
 
-import { APPLICATIONS_PAGE_SIZE } from '@/lib/constants';
+import {
+  APPLICATIONS_PAGE_SIZE,
+  NOMINATION_INELIGIBLE_APPLICATION_STATUSES,
+} from '@/lib/constants';
 import { prisma } from '@/lib/prisma';
 import type {
+  NominationCandidate,
   NominationFilters,
   NominationForPosition,
   NominationGroupedCount,
 } from '@/lib/types';
+import { getApplicantName } from '@/lib/utils';
+
+// Public list: never the email, so not getDisplayName.
+export async function getNominationCandidates(
+  positionId: string,
+): Promise<NominationCandidate[]> {
+  const applications = await prisma.application.findMany({
+    where: {
+      positionId,
+      deletedAt: null,
+      status: { notIn: [...NOMINATION_INELIGIBLE_APPLICATION_STATUSES] },
+    },
+    select: { id: true, applicantName: true, user: { select: { name: true } } },
+  });
+
+  return applications
+    .map((application) => ({
+      id: application.id,
+      name: getApplicantName(application) ?? 'Unnamed candidate',
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
 
 export async function getNominationsForApplication(
   applicationId: string,

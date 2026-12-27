@@ -44,6 +44,9 @@ export default defineConfig({
             'next/cache': fileURLToPath(
               new URL('./tests/stubs/next-cache.ts', import.meta.url),
             ),
+            'next/headers': fileURLToPath(
+              new URL('./tests/stubs/next-headers.ts', import.meta.url),
+            ),
             'next/server': fileURLToPath(
               new URL('./tests/stubs/next-server.ts', import.meta.url),
             ),
