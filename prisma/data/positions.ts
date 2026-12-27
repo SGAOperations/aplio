@@ -17,6 +17,7 @@ import { prisma } from '@/lib/prisma';
 import {
   type ManagedPosition,
   type ManagedPositionSummaryItem,
+  type NominationPosition,
   type OpenPositionSummaryItem,
   type PositionDeadlineCloseActivity,
   type PositionDeletionActivity,
@@ -309,6 +310,25 @@ export const getPositionDetail = cache(async function getPositionDetail(
     },
   });
 });
+
+// No status or type filter — the nomination page and action each decide.
+export async function getPositionForNomination(
+  id: string,
+): Promise<NominationPosition | null> {
+  const position = await prisma.position.findFirst({
+    where: { id, deletedAt: null },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      opensAt: true,
+      closesAt: true,
+      nominationsOpensAt: true,
+      ...positionActivitySelect,
+    },
+  });
+  return position && withPositionActivity(position);
+}
 
 // A plain count would include upcoming and closed-by-date, so JS applies the window.
 export async function getAcceptingPositionsCount(): Promise<number> {

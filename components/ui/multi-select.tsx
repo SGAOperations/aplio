@@ -49,7 +49,7 @@ interface MultiSelectProps<T extends string> {
 
 // Mirrors SelectTrigger's class string (components/ui/select.tsx) — shadcn
 // output has no exported trigger class to reuse.
-const TRIGGER_CLASS =
+export const COMBOBOX_TRIGGER_CLASS =
   "border-input data-[placeholder]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50 flex min-h-11 w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 py-2 text-base whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-9 md:min-h-0 md:text-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 function SelectionMark({ selected }: { selected: boolean }) {
@@ -140,7 +140,7 @@ export function MultiSelect<T extends string = string>({
           disabled={disabled}
           data-placeholder={values.length === 0 ? '' : undefined}
           data-size="default"
-          className={cn(TRIGGER_CLASS, className)}
+          className={cn(COMBOBOX_TRIGGER_CLASS, className)}
         >
           <span className="line-clamp-1 flex items-center gap-2">
             {summary}

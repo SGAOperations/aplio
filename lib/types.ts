@@ -247,6 +247,15 @@ export type NominationWindow = {
   nominationsClosesAt: Date | null;
 };
 
+export type NominationPhase = 'accepting' | 'upcoming' | 'not_open' | 'closed';
+
+// The position the public nomination page and action both judge.
+export type NominationPosition = NominationWindow &
+  PositionActivity & { id: string; title: string };
+
+// Public: a name and nothing else.
+export type NominationCandidate = { id: string; name: string };
+
 // Input bucket for the count helper (lib/nominations.ts).
 export type NominationCountRow = {
   status: $Enums.NominationStatus;

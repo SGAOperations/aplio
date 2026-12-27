@@ -1463,3 +1463,84 @@ export const SENATE_COLLEGES = [
   'College of Social Sciences and Humanities',
   'Explore Program',
 ] as const;
+
+export const NOMINATION_INELIGIBLE_APPLICATION_STATUSES = [
+  ...NON_REVIEWABLE_APPLICATION_STATUSES,
+  'rejected',
+] as const satisfies $Enums.ApplicationStatus[];
+
+export const NORTHEASTERN_EMAIL_DOMAIN = '@northeastern.edu';
+export const NOMINATION_TEXT_MAX_LENGTH = 100;
+
+const NOMINATION_CANDIDATE_ERROR = 'Choose a candidate.';
+const NOMINATION_EMAIL_ERROR = `Use your ${NORTHEASTERN_EMAIL_DOMAIN} email.`;
+const NOMINATION_MAJOR_ERROR = 'Enter your major.';
+
+const nominationFields = z.object({
+  positionId: z.string().min(1),
+  applicationId: z
+    .string(NOMINATION_CANDIDATE_ERROR)
+    .min(1, NOMINATION_CANDIDATE_ERROR),
+  fullName: nameSchema.shape.name,
+  email: z
+    .string(NOMINATION_EMAIL_ERROR)
+    .trim()
+    .toLowerCase()
+    .max(254, NOMINATION_EMAIL_ERROR)
+    .email(NOMINATION_EMAIL_ERROR)
+    .endsWith(NORTHEASTERN_EMAIL_DOMAIN, NOMINATION_EMAIL_ERROR),
+  college: z.enum(SENATE_COLLEGES, 'Choose your college.'),
+  major: z
+    .string(NOMINATION_MAJOR_ERROR)
+    .trim()
+    .min(1, NOMINATION_MAJOR_ERROR)
+    .max(
+      NOMINATION_TEXT_MAX_LENGTH,
+      `Major must be ${NOMINATION_TEXT_MAX_LENGTH} characters or fewer.`,
+    ),
+  constituencyType: z.enum(['academic', 'community'], 'Choose a constituency.'),
+  constituency: z
+    .string()
+    .trim()
+    .max(
+      NOMINATION_TEXT_MAX_LENGTH,
+      `Community must be ${NOMINATION_TEXT_MAX_LENGTH} characters or fewer.`,
+    ),
+});
+
+export const nominationSchema = nominationFields.refine(
+  (value) =>
+    value.constituencyType !== 'community' || value.constituency !== '',
+  {
+    message: 'Name the community you share.',
+    path: ['constituency'],
+    // Report beside other field errors, not only once every field passes.
+    when: ({ value }) =>
+      nominationFields
+        .pick({ constituencyType: true, constituency: true })
+        .safeParse(value).success,
+  },
+);
+
+export const NOMINATION_IP_LIMIT = {
+  limit: 60,
+  windowMs: 10 * 60_000,
+  maxKeys: 10_000,
+};
+export const NOMINATION_EMAIL_LIMIT = {
+  limit: 20,
+  windowMs: 60 * 60_000,
+  maxKeys: 10_000,
+};
+
+export const NOMINATIONS_CLOSED_ERROR =
+  'Nominations for this election are closed.';
+export const NOMINATIONS_NOT_OPEN_MESSAGE =
+  "Nominations for this election aren't open yet.";
+export const NOMINATION_CANDIDATE_UNAVAILABLE_ERROR =
+  "This candidate can't be nominated right now. Pick someone else.";
+export const NOMINATION_SELF_ERROR = "You can't nominate yourself.";
+export const NOMINATION_RATE_LIMIT_ERROR =
+  'Too many attempts. Wait a few minutes and try again.';
+export const NOMINATION_SENT_MESSAGE =
+  'Nomination sent. The Speaker will review it.';

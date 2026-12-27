@@ -23,7 +23,7 @@ Behaviour shared by many workflows is stated once under [Cross-cutting behaviour
 
 **[Cross-cutting behaviours](#cross-cutting-behaviours)** — [XC-1](#xc-1-sign-in-gate-and-the-redirectto-round-trip) · [XC-2](#xc-2-name-gate) · [XC-3](#xc-3-profile-completeness) · [XC-4](#xc-4-denial-shape) · [XC-5](#xc-5-errors-and-feedback) · [XC-6](#xc-6-rate-limiting) · [XC-7](#xc-7-deactivated-account) · [XC-8](#xc-8-applicant-facing-status-grouping) · [XC-9](#xc-9-applicant-email) · [XC-10](#xc-10-manager-digests) · [XC-11](#xc-11-activity-panel) · [XC-12](#xc-12-preview-gate)
 
-**[Anonymous (AN)](#anonymous-an)** — [AN-1](#an-1-browse-positions) · [AN-2](#an-2-view-a-position) · [AN-3](#an-3-start-applying-from-a-position) · [AN-4](#an-4-sign-in-with-sgauth) · [AN-5](#an-5-request-a-new-code-retired) · [AN-6](#an-6-set-your-name-on-first-sign-in) · [AN-7](#an-7-read-the-legal-pages) · [AN-8](#an-8-dev-bypass-sign-in)
+**[Anonymous (AN)](#anonymous-an)** — [AN-1](#an-1-browse-positions) · [AN-2](#an-2-view-a-position) · [AN-3](#an-3-start-applying-from-a-position) · [AN-4](#an-4-sign-in-with-sgauth) · [AN-5](#an-5-request-a-new-code-retired) · [AN-6](#an-6-set-your-name-on-first-sign-in) · [AN-7](#an-7-read-the-legal-pages) · [AN-8](#an-8-dev-bypass-sign-in) · [AN-9](#an-9-nominate-a-senate-candidate)
 
 **[Applicant (AP)](#applicant-ap)** — [AP-1](#ap-1-see-your-dashboard) · [AP-2](#ap-2-answer-profile-questions) · [AP-3](#ap-3-change-your-name) · [AP-4](#ap-4-return-to-an-interrupted-flow) · [AP-5](#ap-5-start-an-application) · [AP-6](#ap-6-answer-application-questions) · [AP-7](#ap-7-customize-or-revert-profile-answers) · [AP-8](#ap-8-upload-or-remove-a-file-answer) · [AP-9](#ap-9-submit-an-application) · [AP-10](#ap-10-track-your-applications) · [AP-11](#ap-11-view-one-of-your-applications) · [AP-12](#ap-12-preview-or-download-your-own-file-answer) · [AP-13](#ap-13-withdraw-an-application) · [AP-14](#ap-14-edit-and-resubmit-a-withdrawn-application) · [AP-15](#ap-15-delete-a-draft) · [AP-16](#ap-16-sign-out) · [AP-17](#ap-17-see-which-positions-youve-already-applied-to)
 
@@ -43,7 +43,7 @@ When `isBypassAllowed()` is true (local `npm run dev`, or a preview with `ALLOW_
 
 ### XC-2 Name gate
 
-A user with no `name` cannot use the app: `requireName(user)` redirects to `/login?redirectTo=<current path>`, where `/login` renders the name form instead of the email step. It is applied by `app/(main)/(auth)/layout.tsx` for everything under that group, and called directly by the pages that sit outside it — `/` , `/positions`, `/positions/[id]`, `/profile`. Public pages guard with `if (user) await requireName(user)` so anonymous visitors are unaffected.
+A user with no `name` cannot use the app: `requireName(user)` redirects to `/login?redirectTo=<current path>`, where `/login` renders the name form instead of the email step. It is applied by `app/(main)/(auth)/layout.tsx` for everything under that group, and called directly by the pages that sit outside it — `/` , `/positions`, `/positions/[id]`, `/positions/[id]/nominate`, `/profile`. Public pages guard with `if (user) await requireName(user)` so anonymous visitors are unaffected.
 
 ### XC-3 Profile completeness
 
@@ -70,6 +70,8 @@ Every action gives a `sonner` toast: a success toast, the returned `{ error }` v
 ### XC-6 Rate limiting
 
 `proxy.ts` applies `applyRateLimit` outside development: 60 requests/min for `/` and `/login`, 20/min for `/api/*`, 120/min for everything else, bucketed per client IP per worker instance. Prefetch requests are excluded from the matcher so speculative `Link` prefetches don't burn budget. On exhaustion a document navigation gets a 307 to `/429` ("Too many requests" · "You've made a lot of requests in a short time. Wait about a minute, then try again."); anything else gets a JSON `{ error: 'Too many requests' }` with `Retry-After`. `/429` is excluded from the matcher so it stays reachable. The limiter fails open if it throws.
+
+`submitNomination` ([AN-9](#an-9-nominate-a-senate-candidate)) adds its own limits, per worker instance: 60 attempts per client IP per 10 minutes and 20 per email (per user when signed in) per hour.
 
 ### XC-7 Deactivated account
 
@@ -124,7 +126,7 @@ On a non-production deployment (`VERCEL_ENV=preview`, which includes apply-dev),
 
 ## Anonymous (AN)
 
-Anyone not signed in. The only routes they can use are `/positions`, `/positions/[id]` (published positions only), `/login`, `/privacy` and `/terms`; the sidebar shows Positions and a **Sign in** button.
+Anyone not signed in. The only routes they can use are `/positions`, `/positions/[id]` (published positions only), `/positions/[id]/nominate` (published Senate positions only), `/login`, `/privacy` and `/terms`; the sidebar shows Positions and a **Sign in** button.
 
 ### AN-1 Browse positions
 
@@ -201,6 +203,18 @@ Retired with the move to SGAuth: Aplio no longer sends sign-in codes. Code and p
   - `isBypassAllowed()` false → `notFound()`. This is the env gate that keeps the route impossible in production and on any preview without `ALLOW_DEV_BYPASS=1`.
   - "Sign in with real auth" returns to `/login` carrying the same `redirectTo`.
 - **End state** — a bypass session indistinguishable from a real one to the rest of the app; a deactivated bypass row still routes to `/login/deactivated` ([XC-7](#xc-7-deactivated-account)).
+
+### AN-9 Nominate a Senate candidate
+
+- **Trigger** — a link to `/positions/[id]/nominate`, optionally with `?candidate=<applicationId>`. Signed-in users use the same page.
+- **Happy path** — the page shows who can nominate and one form: candidate (searchable by name), full name, Northeastern email, college, major, and academic or community constituency (community also names the community). A signed-in nominator's name and email come from their account and are read-only. A valid `candidate` parameter preselects that candidate; an unknown one is ignored. `submitNomination` stores the nomination, toasts that it was sent, and clears the form. No sign-in and no email verification.
+- **Failure / edge**
+  - Missing, standard or `draft` position → `notFound()`.
+  - Nominations upcoming, not open or closed → a card saying so instead of the form.
+  - No candidates (every application is a draft, withdrawn, rejected or deleted, or there are none) → `EmptyState` "No candidates yet".
+  - Signed in without an `@northeastern.edu` address → "Use a Northeastern account".
+  - Same email nominating the same candidate again → "You've already nominated {name}."; self-nomination and rate limits ([XC-6](#xc-6-rate-limiting)) also return a toast and keep the entered values.
+- **End state** — a `Nomination` row awaiting review, linked to the user when signed in.
 
 ### Known open
 

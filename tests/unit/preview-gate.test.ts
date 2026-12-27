@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { createAttemptLimiter } from '@/lib/attempt-limiter';
 import {
   GATE_MAX_AGE_SECONDS,
-  createAttemptLimiter,
   isExemptPath,
   isGatePath,
   passwordMatches,

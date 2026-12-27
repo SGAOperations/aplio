@@ -25,6 +25,7 @@ import { ApplicationStatusBadge } from '@/components/features/status-badge';
 import { PageHeader } from '@/components/layouts/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { InfoCallout } from '@/components/ui/info-callout';
 import { LocalTime } from '@/components/ui/local-time';
 
 interface ApplyPageProps {
@@ -189,8 +190,7 @@ export default async function ApplyPage({ params }: ApplyPageProps) {
       ) : (
         <div className="flex flex-col gap-6">
           {isResubmit && (
-            <div className="border-info/40 bg-info/10 text-foreground flex gap-2 rounded-lg border p-3 text-sm">
-              <STATE_ICONS.info className="mt-0.5 size-4 shrink-0" />
+            <InfoCallout>
               <div className="flex flex-col gap-1">
                 <p className="font-medium">This application is withdrawn</p>
                 <p>
@@ -199,7 +199,7 @@ export default async function ApplyPage({ params }: ApplyPageProps) {
                   it back in the queue.
                 </p>
               </div>
-            </div>
+            </InfoCallout>
           )}
           <ApplicationStepper
             application={activeApplication}
