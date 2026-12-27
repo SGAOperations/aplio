@@ -1486,6 +1486,7 @@ const nominationFields = z.object({
     .string(NOMINATION_EMAIL_ERROR)
     .trim()
     .toLowerCase()
+    .max(254, NOMINATION_EMAIL_ERROR)
     .email(NOMINATION_EMAIL_ERROR)
     .endsWith(NORTHEASTERN_EMAIL_DOMAIN, NOMINATION_EMAIL_ERROR),
   college: z.enum(SENATE_COLLEGES, 'Choose your college.'),

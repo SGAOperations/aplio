@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -79,6 +79,7 @@ export function NominationForm({
 }: NominationFormProps) {
   const [isPending, startTransition] = useTransition();
   const [showLinkHint, setShowLinkHint] = useState(Boolean(preselectedId));
+  const constituencyLabelId = useId();
 
   const emptyValues: Partial<NominationValues> = {
     positionId,
@@ -252,9 +253,10 @@ export function NominationForm({
               name="constituencyType"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Constituency</FormLabel>
+                  <FormLabel id={constituencyLabelId}>Constituency</FormLabel>
                   <FormControl>
                     <RadioGroup
+                      aria-labelledby={constituencyLabelId}
                       value={toControlValue(field.value)}
                       onValueChange={field.onChange}
                       className={NOMINATION_GRID_CLASS}

@@ -59,6 +59,13 @@ describe('nominationSchema', () => {
     ]);
   });
 
+  it('refuses an email over 254 characters', () => {
+    const email = `${'a'.repeat(250)}@northeastern.edu`;
+    expect(messages({ ...VALID, email })).toEqual([
+      'Use your @northeastern.edu email.',
+    ]);
+  });
+
   it('requires a community name only for community', () => {
     expect(messages({ ...VALID, constituencyType: 'community' })).toEqual([
       'Name the community you share.',
