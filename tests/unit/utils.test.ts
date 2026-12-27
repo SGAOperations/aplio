@@ -740,6 +740,7 @@ describe('isPositionActive', () => {
       nominationsStatus: 'open',
     };
     expect(isPositionActive(position, NOW)).toBe(true);
+    expect(isPositionActive({ ...position, status: 'closed' }, NOW)).toBe(true);
   });
 });
 
@@ -757,7 +758,9 @@ describe('getNominationAvailability', () => {
   it.each<[Partial<NominationWindow>, string]>([
     [{}, 'accepting'],
     [{ type: 'standard' }, 'unavailable'],
-    [{ status: 'closed' }, 'unavailable'],
+    [{ status: 'closed' }, 'accepting'],
+    [{ status: 'draft' }, 'unavailable'],
+    [{ nominationsStatus: 'closed' }, 'unavailable'],
     [{ nominationsStatus: 'draft' }, 'unavailable'],
     [{ nominationsOpensAt: future }, 'upcoming'],
     [{ nominationsClosesAt: past }, 'closed_by_date'],

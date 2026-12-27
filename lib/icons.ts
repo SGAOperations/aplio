@@ -53,6 +53,7 @@ import {
   UserPlus,
   UserRoundX,
   Users,
+  Vote,
   X,
 } from 'lucide-react';
 
@@ -70,7 +71,8 @@ type Concept =
   | 'profile'
   | 'activity'
   | 'deadline'
-  | 'email';
+  | 'email'
+  | 'nomination';
 
 export const CONCEPT_ICONS: Record<Concept, LucideIcon> = {
   home: House,
@@ -83,6 +85,7 @@ export const CONCEPT_ICONS: Record<Concept, LucideIcon> = {
   activity: Activity,
   deadline: CalendarClock,
   email: Mail,
+  nomination: Vote,
 };
 
 // Past reads "over" (crossed-out calendar), not "scheduled" like the rest.

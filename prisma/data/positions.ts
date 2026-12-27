@@ -332,6 +332,8 @@ export const getPositionForEdit = cache(async function getPositionForEdit(
       status: true,
       opensAt: true,
       closesAt: true,
+      requiredNominations: true,
+      nominationsOpensAt: true,
       questions: {
         where: { deletedAt: null },
         orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
