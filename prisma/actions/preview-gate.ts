@@ -5,11 +5,11 @@ import { redirect } from 'next/navigation';
 
 import { z } from 'zod/v4';
 
+import { createAttemptLimiter, forwardedClientIp } from '@/lib/attempt-limiter';
 import {
   GATE_COOKIE,
   GATE_MAX_AGE_SECONDS,
   GATE_PATH,
-  createAttemptLimiter,
   nowSeconds,
   passwordMatches,
   readGateConfig,
@@ -37,10 +37,7 @@ export async function unlockPreviewGate(formData: FormData): Promise<void> {
 
   const next = safeNextPath(formData.get('next'));
 
-  // Safe only on Vercel, which overwrites x-forwarded-for.
-  const ip =
-    (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    'unknown';
+  const ip = forwardedClientIp((await headers()).get('x-forwarded-for'));
   // Counted before parsing, so malformed submissions are limited too.
   if (!unlockLimiter.hit(ip, Date.now())) backToGate('rate', next);
 
